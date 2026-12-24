@@ -28,7 +28,7 @@ export async function connect() {
   const draw = () => {
     const t = (performance.now() - began) / 1000; g.fillStyle = '#00d129'; g.fillRect(0, 0, 720, 960);
     g.save(); g.translate(360, 960); g.rotate(Math.sin(t * .9) * .008); const k = 1.02 + Math.sin(t * 1.6) * .004; g.scale(k, k); g.drawImage(portrait, -360, -960, 720, 960); g.restore();
-    g.fillStyle = '#fff'; g.font = '34px Georgia'; g.textAlign = 'center'; g.fillText(`Live video test  ${t.toFixed(1)} s`, 360, 60);
+    g.fillStyle = '#2a1613'; g.fillRect(130, 20, 460, 80); g.fillStyle = '#fff'; g.font = '46px Georgia'; g.textAlign = 'center'; g.fillText(`Live video  ${t.toFixed(1)} s`, 360, 76);
   };
   draw(); const timer = setInterval(draw, 1000 / 25), stream = film.captureStream(25);
   const a = new RTCPeerConnection(), b = new RTCPeerConnection();

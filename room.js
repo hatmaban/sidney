@@ -8,7 +8,7 @@ export const room = new THREE.Group();
 export const glow = { gas: { value: new THREE.Color() }, fire: { value: new THREE.Color() }, dusk: { value: new THREE.Color() } };
 const time = { value: 0 }, lightMap = { value: null }, low = { value: 0 };
 const TINT = { gas: [1, .64, .32], fire: [1, .38, .11], dusk: [.42, .55, 1] };
-const BAKE = '?v=1';                                    // change when the room is rebuilt, so headsets fetch model and light together
+const BAKE = '?v=2';                                    // change when the room is rebuilt, so headsets fetch model and light together
 let strength = { gas: 1, fire: 1, dusk: 1 }, gasNow = 1, gasWanted = 1;
 export const gaslight = { get bright() { return gasWanted === 1; }, toggle() { gasWanted = gasWanted === 1 ? .22 : 1; } };
 
