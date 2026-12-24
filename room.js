@@ -1,0 +1,126 @@
+// The parlor. The model carries its own light, worked out ahead of time in three groups: gaslight, firelight and
+// dusk from the window. Large surfaces read it from light.jpg and furniture from its corners, so nothing is lit live.
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+
+export const room = new THREE.Group();
+export const glow = { gas: { value: new THREE.Color() }, fire: { value: new THREE.Color() }, dusk: { value: new THREE.Color() } };
+const time = { value: 0 }, lightMap = { value: null }, low = { value: 0 };
+const TINT = { gas: [1, .64, .32], fire: [1, .38, .11], dusk: [.42, .55, 1] };
+const BAKE = '?v=1';                                    // change when the room is rebuilt, so headsets fetch model and light together
+let strength = { gas: 1, fire: 1, dusk: 1 }, gasNow = 1, gasWanted = 1;
+export const gaslight = { get bright() { return gasWanted === 1; }, toggle() { gasWanted = gasWanted === 1 ? .22 : 1; } };
+
+// The baked light replaces the usual light sums; reflections still come from the environment picture.
+function litByRoom(m, baked) {
+  m.onBeforeCompile = s => {
+    Object.assign(s.uniforms, { uGas: glow.gas, uFire: glow.fire, uDusk: glow.dusk, uLight: lightMap });
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
+      ${baked ? 'attribute vec2 uv1; varying vec2 vLuv;' : 'attribute vec3 _light; varying vec3 vLight;'}`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\n${baked ? 'vLuv = uv1;' : 'vLight = _light;'}`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+      uniform vec3 uGas, uFire, uDusk; ${baked ? 'uniform sampler2D uLight; varying vec2 vLuv;' : 'varying vec3 vLight;'}`)
+      .replace('#include <lights_fragment_maps>', `
+        vec3 g = ${baked ? 'texture2D(uLight, vLuv).rgb' : 'vLight'}; g *= g;
+        vec3 roomLight = g.r * uGas + g.g * uFire + g.b * uDusk;
+        irradiance += PI * roomLight;
+        radiance += getIBLRadiance(geometryViewDir, geometryNormal, material.roughness) * min(1., .25 + 3. * dot(roomLight, vec3(.33)));`);
+  };
+  m.customProgramCacheKey = () => baked ? 'lightmap' : 'vertexlight';
+}
+
+const NOISE = `float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);}
+  float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}`;
+const END = '\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n';
+const PLAIN = 'varying vec2 vUv; varying vec3 vW, vN; void main(){vUv=uv; vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; vN=normalize(mat3(modelMatrix)*normal); gl_Position=projectionMatrix*viewMatrix*w;}';
+const shader = (fragmentShader, more = {}, uniforms = {}) => new THREE.ShaderMaterial({ vertexShader: PLAIN, fragmentShader: `varying vec2 vUv; varying vec3 vW, vN; uniform float time; ${NOISE}\n` + fragmentShader, uniforms: { time, ...uniforms }, ...more });
+const ADD = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending };
+
+const coals = shader(`void main(){ float a=n(vW.xz*26.+vec2(0.,time*.12)), b=n(vW.xy*60.); float up=clamp((vN.y+.35),0.,1.);
+  float heat=smoothstep(.25,.85,a*.75+b*.35)*(1.-.55*up)*(.85+.25*n(vec2(time*1.3,vW.x*9.)));
+  gl_FragColor=vec4(vec3(.018,.012,.01)+vec3(3.2,.62,.07)*heat*heat*1.6,1.);${END}}`);
+const flames = shader(`uniform float seed; void main(){ vec2 p=vec2(vUv.x*2.-1.,vUv.y); float t=time*1.25+seed;
+  p.x+=(n(vec2(p.y*3.-t*2.2,seed))-.5)*.7*p.y; float w=n(vec2(p.x*3.5+seed,p.y*2.2-t*2.4))*.65+n(vec2(p.x*8.,p.y*5.-t*4.))*.35;
+  float tall=.35+.5*n(vec2(p.x*2.2+seed,t*.7)); float f=smoothstep(0.,.5,w+.42-p.y/tall*.75-abs(p.x)*.62)*smoothstep(0.,.08,p.y)*smoothstep(1.,.75,abs(p.x));
+  gl_FragColor=vec4(mix(vec3(1.5,.24,.02),vec3(2.4,1.15,.3),f*f)*f*.55,1.);${END}}`, { ...ADD, side: 2 }, { seed: { value: 0 } });
+const shades = shader(`uniform vec3 cam; uniform float low; void main(){ float up=clamp((vW.y-2.24)/.175,0.,1.); vec3 v=normalize(cameraPosition-vW);
+  float rim=pow(1.-abs(dot(v,vN)),2.); float hot=exp(-pow((up-.42)*2.6,2.)); float etch=.9+.1*step(.5,n(vec2(atan(vN.z,vN.x)*5.,up*7.)));
+  gl_FragColor=vec4(vec3(1.35,.86,.44)*(.32+1.25*hot)*etch*mix(.35,1.,low)+vec3(.5,.42,.3)*rim*.35,.93);${END}}`, { transparent: true, side: 2 }, { low });
+const chimney = new THREE.MeshBasicMaterial({ color: 0xffc98a, transparent: true, opacity: .13, depthWrite: false, side: 2 });
+
+function dot(size, inner, outer) {                      // a soft round glow, drawn once
+  const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), r = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  r.addColorStop(0, inner); r.addColorStop(.25, outer); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, ...ADD })); s.scale.setScalar(size); return s;
+}
+const lamps = [];                                        // everything that dims with the gas
+const FIRE = new THREE.Vector3(-.45, .28, -2.2);
+export const firePlace = FIRE;
+
+export async function build(renderer, scene, tick = () => {}) {
+  const load = new THREE.TextureLoader();
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  const [gltf, light, scale] = await Promise.all([
+    loader.loadAsync('assets/parlor.glb' + BAKE, e => e.total && tick(e.loaded / e.total)), load.loadAsync('assets/light.jpg' + BAKE), fetch('assets/light.json' + BAKE).then(r => r.json())]);
+  light.flipY = false; light.colorSpace = THREE.NoColorSpace; light.generateMipmaps = false; light.minFilter = THREE.LinearFilter; lightMap.value = light;
+  strength = scale;
+  const seen = new Map(); let mirror = null;
+  gltf.scene.updateMatrixWorld(true);
+  gltf.scene.traverse(o => {
+    if (!o.isMesh) return;
+    const name = o.material.name; o.matrixAutoUpdate = false;
+    if (name === 'coal') { o.material = coals; return; }
+    if (name === 'shade') { o.material = shades; o.renderOrder = 3; return; }
+    if (name === 'chimney') { o.material = chimney; o.renderOrder = 4; return; }
+    if (name === 'street') { o.material = new THREE.MeshBasicMaterial({ map: o.material.map }); return; }
+    if (name === 'mirror') { mirror = o; return; }
+    const baked = !!o.geometry.attributes.uv1, key = name + baked;
+    if (!seen.has(key)) {
+      const m = o.material.clone(); litByRoom(m, baked);
+      if (m.map) m.map.anisotropy = 8;
+      if (m.metalness === 1 && !m.metalnessMap) m.envMapIntensity = 1.6;
+      if (name === 'lace') { m.side = 2; m.transparent = true; m.alphaTest = 0; m.depthWrite = false; }
+      if (/drape|fringe|plaid|paper/.test(name)) m.side = 2;
+      seen.set(key, m);
+    }
+    o.material = seen.get(key); if (name === 'lace') o.renderOrder = 1;
+  });
+  room.add(gltf.scene);
+
+  for (const [x, z, w, k] of [[0, .03, .5, 0], [-.05, -.03, .42, 3.7], [.06, -.08, .4, 8.1]]) {   // three sheets of flame
+    const m = flames.clone(); m.uniforms.time = time; m.uniforms.seed.value = k;
+    const f = new THREE.Mesh(new THREE.PlaneGeometry(w, .42), m); f.position.set(FIRE.x + x, .45, FIRE.z + z); f.renderOrder = 2; room.add(f);
+  }
+  const spark = (x, y, z, size) => { const s = dot(size, 'rgba(255,214,150,.6)', 'rgba(255,150,60,.16)'); s.position.set(x, y, z); s.renderOrder = 5; room.add(s); lamps.push(s); };
+  for (let k = 0; k < 4; k++) { const a = Math.PI / 4 + k * Math.PI / 2; spark(.42 * Math.cos(a), 2.33, -.42 * Math.sin(a), .5); }
+  spark(1.52, 1.14, -1.52, .45);
+  const wick = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 10), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, 1.7, .7) })); wick.scale.set(.009, .024, .009); wick.position.set(1.52, 1.135, -1.52); room.add(wick); lamps.push(wick);
+  scene.add(room); update(0);
+
+  // Photograph the lit room once: a blurred copy gives the sheen on wood and brass, a sharp one fills the mirror.
+  const pmrem = new THREE.PMREMGenerator(renderer), blank = new THREE.Scene(); blank.background = new THREE.Color(0x0a0705);
+  scene.environment = pmrem.fromScene(blank).texture;
+  if (mirror) mirror.visible = false;
+  const snap = (size, x, y, z) => { const t = new THREE.WebGLCubeRenderTarget(size, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); const c = new THREE.CubeCamera(.03, 30, t); c.position.set(x, y, z); c.update(renderer, scene); return t.texture; };
+  scene.environment = pmrem.fromCubemap(snap(256, .1, 1.5, 0)).texture;
+  if (mirror) {
+    const at = new THREE.Vector3(-.45, 1.7, -2.0);
+    mirror.material = shader(`uniform samplerCube view; uniform vec3 at; void main(){ vec3 r=reflect(normalize(vW-cameraPosition),normalize(vN));
+      vec3 far=max((vec3(2.1,3.1,2.5)-vW)/r,(vec3(-2.1,0.,-2.5)-vW)/r); float d=min(min(far.x,far.y),far.z); vec3 c=textureCube(view,vW+r*d-at).rgb;
+      vec2 e=min(vUv,1.-vUv)*vec2(1.4,1.); float bevel=smoothstep(.022,.026,min(e.x,e.y)); float age=.72+.28*smoothstep(0.,.16,min(e.x,e.y)+.09*n(vUv*22.));
+      gl_FragColor=vec4(c*vec3(.86,.87,.8)*age*mix(1.15,1.,bevel),1.);${END}}`, {}, { view: { value: snap(1024, at.x, at.y, at.z) }, at: { value: at } });
+    mirror.visible = true;
+  }
+}
+
+let t0 = 0;
+export function update(dt) {
+  time.value += dt; t0 += dt; gasNow += (gasWanted - gasNow) * Math.min(1, dt * 1.6);
+  const f = 1 + .13 * Math.sin(t0 * 7.3) * Math.sin(t0 * 3.1) + .09 * Math.sin(t0 * 17.7 + Math.sin(t0 * 5));
+  glow.gas.value.setRGB(...TINT.gas).multiplyScalar(strength.gas * gasNow * 1.0);
+  glow.fire.value.setRGB(...TINT.fire).multiplyScalar(strength.fire * f * 1.7);
+  glow.dusk.value.setRGB(...TINT.dusk).multiplyScalar(strength.dusk * .3);
+  low.value = gasNow; for (const s of lamps) if (s.isSprite) s.material.opacity = .25 + .75 * gasNow;
+}
