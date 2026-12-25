@@ -40,6 +40,7 @@ export async function talk(onEnd) {
     await within(new Promise(done => { const look = () => over || video.videoWidth ? done() : setTimeout(look, 50); look(); }), 15, 'No picture arrived.');
     if (over) throw new Error('The call ended before it began.');
   } catch (e) { stop('failed'); throw e; }
-  let frames = 0, at = performance.now();
-  return { video, stop, rate() { const n = video.getVideoPlaybackQuality().totalVideoFrames, t = performance.now(), r = (n - frames) * 1000 / (t - at); frames = n; at = t; return r; } };
+  // How the video is really arriving, from the connection itself
+  const stats = async () => { let out = null; (await client.streamingClient?.peerConnection?.getStats?.())?.forEach(s => { if (s.type === 'inbound-rtp' && s.kind === 'video') out = { fps: Math.round(s.framesPerSecond ?? 0), lost: s.framesDropped ?? 0 }; }); return out; };
+  return { video, stop, stats };
 }

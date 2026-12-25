@@ -1,9 +1,9 @@
 // The visit: you sit across from Sidney. This file handles entering, looking, the card and the conversation.
 // The ?v= numbers make browsers fetch every changed file together. Raise them all when any script changes.
 import * as THREE from 'three';
-import { build, update as roomUpdate, flicker, gaslight, firePlace } from './room.js?v=7';
-import { sidney, seat, showVideo, showStill, update as sidneyUpdate } from './sidney.js?v=7';
-import { openMic, hasMic, loudness, recordAndPlay, talk } from './live.js?v=7';
+import { build, update as roomUpdate, flicker, gaslight, firePlace } from './room.js?v=8';
+import { sidney, seat, showVideo, showStill, update as sidneyUpdate } from './sidney.js?v=8';
+import { openMic, hasMic, loudness, recordAndPlay, talk } from './live.js?v=8';
 const $ = id => document.getElementById(id), say = t => { $('state').textContent = t; };
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -56,11 +56,10 @@ const press = {
       const inVR = renderer.xr.isPresenting; await openMic(context());
       call = await talk(why => { call = null; showStill(); if (!busy.talk) { lines = why === 'you' || why === 'left' ? ['The visit is over.'] : ['The visit has ended. On the free Anam plan, each one stops after three minutes.', `Reason given: ${why}`]; drawCard(); } });
       if (inVR && !renderer.xr.isPresenting) throw new Error('You left before he arrived.');
-      const pause = ms => new Promise(done => setTimeout(done, ms)); let face = showVideo(call.video);
-      for (let tries = 0; call && face.alike < .6 && tries < 25; tries++) { await pause(400); if (call) face = showVideo(call.video); }
+      const pause = ms => new Promise(done => setTimeout(done, ms)), since = performance.now();
+      while (call && !showVideo(renderer, call.video, performance.now() - since > 4000)) await pause(120);
       if (!call) throw new Error('The visit ended before his picture arrived.');
-      if (face.alike < .6) face = showVideo(call.video, true);
-      lines = ['Sidney can hear you. Just speak.']; if (face.alike < .6) lines.push('This video does not look like his portrait, so it may not sit well on him.');
+      lines = ['Sidney can hear you. Just speak.'];
     } catch (e) { call?.stop('failed'); lines = e.name === 'NotAllowedError' ? ['The microphone is blocked.', 'Leave VR, press "Allow microphone" on the page, then come back.'] : ['Sidney could not join you. ' + e.message]; }
     busy.talk = false; drawCard();
   },
@@ -68,7 +67,10 @@ const press = {
   hide() { card.visible = false; },
   leave() { call?.stop('left'); const session = renderer.xr.getSession(); if (session) session.end(); else outside(); }
 };
-setInterval(() => { if (!call || busy.talk) return; note = `Video ${call.video.videoWidth} × ${call.video.videoHeight}, ${Math.round(call.rate())} a second. Room ${Math.round(speed)} a second.`; drawCard(); }, 2000);
+setInterval(async () => {
+  if (!call || busy.talk) return; const v = call.video, s = await call.stats().catch(() => null); if (!call) return;
+  note = `Video ${v.videoWidth} × ${v.videoHeight}` + (s ? `, ${s.fps} a second, ${s.lost} lost.` : '.') + ` Room ${Math.round(speed)} a second.`; drawCard();
+}, 2000);
 // Leaving ends the visit, so no minutes are used on an empty chair
 // Back at the door, ready to come in again. If the parlor has been improved meanwhile, the page fetches the new one.
 async function outside() {

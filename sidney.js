@@ -1,7 +1,7 @@
 // Sidney's head and shirt front: his picture laid over a sculpted relief, so his nose, beard and collar have real
 // depth. The picture is his portrait or a live video of him, which is lined up with the portrait first. His body, hands and chair are part of the room model.
 import * as THREE from 'three';
-import { fit } from './fit.js?v=7';
+import { fit } from './fit.js?v=8';
 export const sidney = new THREE.Group();
 const CHAIR = [.62, .012, -1.0], TURN = -Math.atan2(.62, 1.55), NX = 108, NY = 144;      // same numbers as build/room.py and build/figure.py
 sidney.position.set(...CHAIR); sidney.rotation.y = TURN;
@@ -36,12 +36,34 @@ export async function seat() {
   const bust = new THREE.Mesh(form, material); bust.renderOrder = 2; bust.frustumCulled = false; sidney.add(bust);
   still = picture; still.colorSpace = THREE.NoColorSpace; still.anisotropy = 4; material.uniforms.map.value = material.uniforms.still.value = still;
 }
-// Puts the live video on him once his face is recognised in it. A call can open with blank pictures (often plain
-// green ones), so until then he keeps his portrait. Returns how alike the faces are: 1 is the same, under .6 is not him.
-export function showVideo(video, anyFace = false) {
-  const f = fit(still.image, video), u = material.uniforms; if (f.alike < .6 && !anyFace) return f;
+// Reads one small picture from the live video. It goes through the graphics chip, the same way the video is drawn on
+// him, because in VR a headset may hand an ordinary canvas nothing but blank green.
+const small = new THREE.WebGLRenderTarget(360, 240, { depthBuffer: false }), lens = new THREE.Camera(), sheet = document.createElement('canvas');
+const copy = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: { map: { value: null } }, depthTest: false, toneMapped: false,
+  vertexShader: 'varying vec2 at; void main(){ at=vec2(uv.x,1.-uv.y); gl_Position=vec4(position.xy,0.,1.); }', fragmentShader: 'uniform sampler2D map; varying vec2 at; void main(){ gl_FragColor=vec4(texture2D(map,at).rgb,1.); }' }));
+copy.frustumCulled = false; const booth = new THREE.Scene(); booth.add(copy);
+function glimpse(renderer, video) {
+  const w = 360, h = Math.round(360 * video.videoHeight / video.videoWidth), data = new Uint8Array(w * h * 4), before = renderer.getRenderTarget(), vr = renderer.xr.enabled;
+  small.setSize(w, h); copy.material.uniforms.map.value = moving; moving.needsUpdate = true;
+  renderer.xr.enabled = false; renderer.setRenderTarget(small); renderer.render(booth, lens); renderer.readRenderTargetPixels(small, 0, 0, w, h, data); renderer.setRenderTarget(before); renderer.xr.enabled = vr;
+  let low = 255, high = 0; for (let i = 0; i < data.length; i += 404) { low = Math.min(low, data[i]); high = Math.max(high, data[i]); } if (high - low < 40) return null;     // blank so far
+  sheet.width = w; sheet.height = h; sheet.getContext('2d', { willReadFrequently: true }).putImageData(new ImageData(new Uint8ClampedArray(data.buffer), w, h), 0, 0); return sheet;
+}
+
+// Puts the live video on him as soon as it has a picture, and returns false until then. Where his face sits in his Anam
+// video is known; matching it again here keeps him lined up if his avatar is ever remade.
+const KNOWN = { x: .213, y: -.149, w: .643, h: 1.286, green: false };
+export function showVideo(renderer, video, force = false) {
   if (!moving) { moving = new THREE.VideoTexture(video); moving.colorSpace = THREE.NoColorSpace; }
-  u.place.value.set(f.x, f.y, f.w, f.h); u.keyed.value = f.green ? 1 : 0; u.map.value = moving; return f;
+  const u = material.uniforms; let view = null, f = KNOWN; try { view = glimpse(renderer, video); } catch (e) { console.warn('Could not read the video', e); }
+  if (!view && !force) return false;
+  if (view) { const found = fit(still.image, view); if (found.alike >= .6) f = found; }
+  u.place.value.set(f.x, f.y, f.w, f.h); u.keyed.value = f.green ? 1 : 0; u.map.value = moving; return true;
 }
 export function showStill() { const u = material.uniforms; moving?.dispose(); moving = null; u.map.value = still; u.place.value.set(0, 0, 1, 1); u.keyed.value = 1; }
-export function update(dt, gas, fire) { const u = material.uniforms; u.time.value += dt; u.gas.value += (gas - u.gas.value) * Math.min(1, dt * 1.6); u.fire.value = fire; }
+let drawn = 0, version = 0;
+export function update(dt, gas, fire) {
+  const u = material.uniforms; u.time.value += dt; u.gas.value += (gas - u.gas.value) * Math.min(1, dt * 1.6); u.fire.value = fire;
+  if (!moving) return; const now = performance.now();                      // some headsets do not announce new video pictures in VR, so look for them
+  if (moving.version !== version) { version = moving.version; drawn = now; } else if (now - drawn > 45) moving.needsUpdate = true;
+}

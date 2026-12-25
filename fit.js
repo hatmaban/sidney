@@ -5,11 +5,12 @@ const grey = d => { const out = new Float32Array(d.length / 4); for (let i = 0; 
 
 // Returns where the whole portrait sits in the video (x, y, w, h, as fractions from the top left), how alike the two
 // faces are (1 is the same) and whether the video has the green background.
-export function fit(portrait, video) {
+// view is a small canvas holding one picture from the video.
+export function fit(portrait, view) {
   const PW = 60, PH = 80, pd = shrink(portrait, PW, PH), pg = grey(pd), points = [];
   for (let y = 4; y < 46; y++) for (let x = 8; x < 48; x++) if (!isGreen(pd, (y * PW + x) * 4)) points.push([(x + .5) / PW, (y + .5) / PH, pg[y * PW + x]]);
-  const VW = video.videoWidth, VH = video.videoHeight, shape = portrait.width / portrait.height;
-  const at = size => { const w = Math.round(VW * size / Math.max(VW, VH)), h = Math.round(VH * size / Math.max(VW, VH)), d = shrink(video, w, h); return { w, h, d, g: grey(d) }; };
+  const VW = view.width, VH = view.height, shape = portrait.width / portrait.height;
+  const at = size => { const w = Math.round(VW * size / Math.max(VW, VH)), h = Math.round(VH * size / Math.max(VW, VH)), d = shrink(view, w, h); return { w, h, d, g: grey(d) }; };
   const score = (v, few, k, cx, cy) => {                                 // k: portrait height over video height; cx, cy: its face in the video
     const h = k * v.h, w = h * shape, x0 = cx * v.w - .45 * w, y0 = cy * v.h - .32 * h; let n = 0, a = 0, b = 0, aa = 0, bb = 0, ab = 0;
     for (const [u, t, p] of few) { const x = Math.floor(x0 + u * w), y = Math.floor(y0 + t * h); if (x < 0 || y < 0 || x >= v.w || y >= v.h) continue; const q = v.g[y * v.w + x]; n++; a += p; b += q; aa += p * p; bb += q * q; ab += p * q; }
