@@ -1,7 +1,7 @@
 // Sidney's head and shirt front: his picture laid over a sculpted relief, so his nose, beard and collar have real
 // depth. The picture is his portrait or a live video of him, which is lined up with the portrait first. His body, hands and chair are part of the room model.
 import * as THREE from 'three';
-import { fit } from './fit.js?v=8';
+import { fit } from './fit.js?v=9';
 export const sidney = new THREE.Group();
 const CHAIR = [.62, .012, -1.0], TURN = -Math.atan2(.62, 1.55), NX = 108, NY = 144;      // same numbers as build/room.py and build/figure.py
 sidney.position.set(...CHAIR); sidney.rotation.y = TURN;
@@ -50,7 +50,8 @@ function glimpse(renderer, video) {
   sheet.width = w; sheet.height = h; sheet.getContext('2d', { willReadFrequently: true }).putImageData(new ImageData(new Uint8ClampedArray(data.buffer), w, h), 0, 0); return sheet;
 }
 
-// Puts the live video on him as soon as it has a picture, and returns false until then. Where his face sits in his Anam
+// Puts the live video on him as soon as it has a picture, and returns false until then, or a few words on how
+// it went. Where his face sits in his Anam
 // video is known; matching it again here keeps him lined up if his avatar is ever remade.
 const KNOWN = { x: .213, y: -.149, w: .643, h: 1.286, green: false };
 export function showVideo(renderer, video, force = false) {
@@ -58,7 +59,7 @@ export function showVideo(renderer, video, force = false) {
   const u = material.uniforms; let view = null, f = KNOWN; try { view = glimpse(renderer, video); } catch (e) { console.warn('Could not read the video', e); }
   if (!view && !force) return false;
   if (view) { const found = fit(still.image, view); if (found.alike >= .6) f = found; }
-  u.place.value.set(f.x, f.y, f.w, f.h); u.keyed.value = f.green ? 1 : 0; u.map.value = moving; return true;
+  u.place.value.set(f.x, f.y, f.w, f.h); u.keyed.value = f.green ? 1 : 0; u.map.value = moving; return f !== KNOWN ? 'Face found' : view ? 'Face not matched' : 'Video not readable';
 }
 export function showStill() { const u = material.uniforms; moving?.dispose(); moving = null; u.map.value = still; u.place.value.set(0, 0, 1, 1); u.keyed.value = 1; }
 let drawn = 0, version = 0;

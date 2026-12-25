@@ -13,6 +13,7 @@
   button { font: inherit; padding: 13px 20px; border: 0; border-radius: 5px; background: #4b1a1a; color: #fff; cursor: pointer; margin: 0 8px 8px 0; }
   button.plain { background: #d9c8a0; color: #2a2118; } button:disabled { opacity: .55; cursor: default; }
   button:focus-visible { outline: 3px solid #a5803a; outline-offset: 2px; }
+  #version { font-size: 15px; color: #665741; margin: 6px 0 0; }
   #state { font-size: 17px; color: #665741; margin: 8px 0 0; min-height: 1.4em; }
 </style>
 <script type="importmap">
@@ -29,7 +30,8 @@
   <p>This Sidney is an AI character. When you talk with him, your voice goes to Anam, the service that runs him.</p>
   <button id="vr" disabled>Enter VR</button><button id="mic" class="plain">Allow microphone</button><button id="flat" class="plain">Look around on this screen</button>
   <p id="state" role="status">Lighting the lamps…</p>
+  <p id="version"></p>
 </div></div>
-<script type="module" src="main.js?v=8"></script>
+<script type="module" src="main.js?v=9"></script>
 </body>
 </html>

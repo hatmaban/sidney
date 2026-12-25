@@ -1,10 +1,17 @@
 // The visit: you sit across from Sidney. This file handles entering, looking, the card and the conversation.
 // The ?v= numbers make browsers fetch every changed file together. Raise them all when any script changes.
 import * as THREE from 'three';
-import { build, update as roomUpdate, flicker, gaslight, firePlace } from './room.js?v=8';
-import { sidney, seat, showVideo, showStill, update as sidneyUpdate } from './sidney.js?v=8';
-import { openMic, hasMic, loudness, recordAndPlay, talk } from './live.js?v=8';
+import { build, update as roomUpdate, flicker, gaslight, firePlace } from './room.js?v=9';
+import { sidney, seat, showVideo, showStill, update as sidneyUpdate } from './sidney.js?v=9';
+import { openMic, hasMic, loudness, recordAndPlay, talk } from './live.js?v=9';
 const $ = id => document.getElementById(id), say = t => { $('state').textContent = t; };
+
+// Which parlor this is, and a check for a newer one. Headset browsers hold on to old pages, so ask the site directly.
+const VERSION = Number(new URL(import.meta.url).searchParams.get('v')); $('version').textContent = `Version ${VERSION}`;
+async function newest() {
+  const page = await fetch('index.html?' + Date.now(), { cache: 'no-store', signal: AbortSignal.timeout(5000) }).then(r => r.text()).catch(() => ''), n = Number(page.match(/main\.js\?v=(\d+)/)?.[1]);
+  if (!(n > VERSION) || location.search === '?' + n) return false; location.replace('?' + n); return true;
+}
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5)); renderer.setSize(innerWidth, innerHeight);
@@ -23,7 +30,7 @@ const CW = 900, CH = 880, sheet = document.createElement('canvas'); sheet.width 
 const g = sheet.getContext('2d'), face = new THREE.CanvasTexture(sheet); face.colorSpace = THREE.SRGBColorSpace; face.anisotropy = 4;
 const plate = new THREE.Mesh(new THREE.PlaneGeometry(.54, .54 * CH / CW), new THREE.MeshBasicMaterial({ map: face, toneMapped: false, color: 0xe8e0d4 })); plate.renderOrder = 6; card.add(plate);
 const BUTTONS = [['talk', 40, 40], ['mic', 460, 40], ['gas', 40, 175], ['hide', 460, 175], ['leave', 40, 310, 820]].map(([id, x, y, w = 400]) => ({ id, x, y, w, h: 115 }));
-let hover = null, busy = {}, call = null, note = '', lines = ['Point at a button and pull the trigger. A or X hides this card. Hold B or Y to leave.', 'Sidney is an AI character. His picture, voice and answers are made by a computer.'];
+let hover = null, busy = {}, call = null, note = '', placed = '', lines = ['Point at a button and pull the trigger. A or X hides this card. Hold B or Y to leave.', 'Sidney is an AI character. His picture, voice and answers are made by a computer.'];
 const label = { mic: () => busy.mic ? 'Listening…' : 'Test microphone', talk: () => busy.talk ? 'Connecting…' : call ? 'End the visit' : 'Talk with Sidney', gas: () => gaslight.bright ? 'Turn the gas low' : 'Turn the gas up', hide: () => 'Hide this card', leave: () => 'Leave the parlor' };
 function drawCard(level = 0) {
   g.fillStyle = '#f3e9d2'; g.fillRect(0, 0, CW, CH); g.strokeStyle = '#a58a55'; g.lineWidth = 6; g.strokeRect(14, 14, CW - 28, CH - 28);
@@ -31,7 +38,8 @@ function drawCard(level = 0) {
   for (const b of BUTTONS) { g.fillStyle = hover === b.id ? '#7a2c28' : '#4b1a1a'; g.beginPath(); g.roundRect(b.x, b.y, b.w, b.h, 12); g.fill(); g.fillStyle = '#fff'; g.fillText(label[b.id](), b.x + b.w / 2, b.y + b.h / 2 + 2); }
   g.textAlign = 'left'; g.fillStyle = '#2a2118'; g.font = '36px Georgia, serif'; let y = 485;
   for (const line of call && note ? [...lines, note] : lines) { let row = ''; for (const word of line.split(' ')) { if (row && g.measureText(row + ' ' + word).width > CW - 100) { g.fillText(row, 50, y); y += 46; row = word; } else row = row ? row + ' ' + word : word; } g.fillText(row, 50, y); y += 56; }
-  if (level) { g.fillStyle = '#d9c8a0'; g.fillRect(50, CH - 80, CW - 100, 30); g.fillStyle = '#5f6a45'; g.fillRect(50, CH - 80, (CW - 100) * Math.min(1, level * 9), 30); }
+  g.textAlign = 'right'; g.font = '26px Georgia, serif'; g.fillStyle = '#665741'; g.fillText(`Version ${VERSION}`, CW - 40, CH - 40);
+  if (level) { g.fillStyle = '#d9c8a0'; g.fillRect(50, CH - 100, CW - 100, 30); g.fillStyle = '#5f6a45'; g.fillRect(50, CH - 100, (CW - 100) * Math.min(1, level * 9), 30); }
   face.needsUpdate = true;
 }
 drawCard();
@@ -57,7 +65,7 @@ const press = {
       call = await talk(why => { call = null; showStill(); if (!busy.talk) { lines = why === 'you' || why === 'left' ? ['The visit is over.'] : ['The visit has ended. On the free Anam plan, each one stops after three minutes.', `Reason given: ${why}`]; drawCard(); } });
       if (inVR && !renderer.xr.isPresenting) throw new Error('You left before he arrived.');
       const pause = ms => new Promise(done => setTimeout(done, ms)), since = performance.now();
-      while (call && !showVideo(renderer, call.video, performance.now() - since > 4000)) await pause(120);
+      while (call && !(placed = showVideo(renderer, call.video, performance.now() - since > 4000))) await pause(120);
       if (!call) throw new Error('The visit ended before his picture arrived.');
       lines = ['Sidney can hear you. Just speak.'];
     } catch (e) { call?.stop('failed'); lines = e.name === 'NotAllowedError' ? ['The microphone is blocked.', 'Leave VR, press "Allow microphone" on the page, then come back.'] : ['Sidney could not join you. ' + e.message]; }
@@ -69,15 +77,14 @@ const press = {
 };
 setInterval(async () => {
   if (!call || busy.talk) return; const v = call.video, s = await call.stats().catch(() => null); if (!call) return;
-  note = `Video ${v.videoWidth} × ${v.videoHeight}` + (s ? `, ${s.fps} a second, ${s.lost} lost.` : '.') + ` Room ${Math.round(speed)} a second.`; drawCard();
+  note = `Video ${v.videoWidth} × ${v.videoHeight}` + (s ? `, ${s.fps} a second, ${s.lost} lost.` : '.') + ` Room ${Math.round(speed)} a second. ${placed}.`; drawCard();
 }, 2000);
 // Leaving ends the visit, so no minutes are used on an empty chair
 // Back at the door, ready to come in again. If the parlor has been improved meanwhile, the page fetches the new one.
 async function outside() {
   $('door').style.display = ''; card.visible = true; for (const p of pointers) p.beam.visible = false;
   say('You have left the parlor. Press Enter VR to go back in.');
-  const now = document.querySelector('script[type=module]').getAttribute('src'), latest = await fetch('index.html', { cache: 'no-store' }).then(r => r.text()).catch(() => now);
-  if (!latest.includes(now) && latest.includes('main.js?v=') && !renderer.xr.isPresenting) location.reload();
+  await newest();
 }
 addEventListener('pagehide', () => call?.stop('left')); renderer.xr.addEventListener('sessionend', () => { call?.stop('left'); outside(); });
 
@@ -141,6 +148,7 @@ function frame() {
   renderer.render(scene, camera);
 }
 try {
+  if (await newest()) await new Promise(() => {});          // the newer page is on its way
   await seat(); card.visible = false; await build(renderer, scene, p => say(`Lighting the lamps… ${Math.round(p * 100)}%`)); card.visible = true;
   renderer.setAnimationLoop(frame);
   const vr = await navigator.xr?.isSessionSupported('immersive-vr').catch(() => false);
