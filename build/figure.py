@@ -1,50 +1,66 @@
-# Sidney's seated figure below the video: coat, legs, shoes, and a knee rug that is dropped onto him as cloth.
-# Imported by room.py. The chair faces -Y here; room.py turns everything to match the armchair.
-import bpy, bmesh, math
+# Sidney's seated body, and the relief that his picture is laid over.
+# The body is a Microsoft Rocketbox avatar (MIT) without its head, posed in the armchair. The chair faces -Y here.
+import bpy, bmesh, math, glob, os, numpy as np
 from mathutils import Vector, Matrix
-def build(tube, obj, cloth_mats, chair):
-    coat, plaid, shoe = cloth_mats; made = []
-    rings = []; bm = bmesh.new(); n = 32
-    for z, w, d, y in ((.5, .185, .13, .04), (.6, .195, .135, .035), (.72, .2, .13, .03), (.84, .2, .12, .035), (.92, .195, .105, .045), (.97, .175, .085, .055), (1.0, .13, .06, .06), (1.02, .06, .04, .06)):
-        r = []
-        for i in range(n):
-            a = 2 * math.pi * i / n; c, s = math.cos(a), math.sin(a); r.append(bm.verts.new((w * math.copysign(abs(c) ** .8, c), y + d * math.copysign(abs(s) ** .8, s), z)))
-        rings.append(r)
-    for a, b in zip(rings, rings[1:]):
-        for i in range(n): bm.faces.new((a[i], a[(i+1) % n], b[(i+1) % n], b[i]))
-    bm.faces.new(rings[-1]); bm.faces.new(rings[0][::-1]); made.append(obj('torso', bm, coat, kind='sidney', smooth=True))
-    for s in (-1, 1):
-        made.append(tube('sleeve', coat, [(s*.165, .05, .945), (s*.215, .03, .88), (s*.245, .01, .76), (s*.24, -.05, .68), (s*.17, -.2, .665), (s*.1, -.3, .67)], lambda t: .058 - .012 * t, 14, steps=5, kind='sidney'))
-        made.append(tube('thigh', coat, [(s*.09, .05, .555), (s*.105, -.2, .56), (s*.115, -.42, .555), (s*.12, -.49, .5), (s*.125, -.5, .4), (s*.13, -.5, .2), (s*.13, -.5, .07)], lambda t: .083 - .02 * t, 16, steps=5, kind='sidney'))
-        bm = bmesh.new(); bmesh.ops.create_uvsphere(bm, u_segments=18, v_segments=10, radius=1)
-        for v in bm.verts:
-            v.co = Vector((v.co.x * .048 * (1 + .12 * (v.co.y < 0)), v.co.y * .145, max(v.co.z, -.55) * .058 * (1 if v.co.y > .1 else .72)))
-        bmesh.ops.transform(bm, matrix=Matrix.Translation((s*.145, -.565, .034)) @ Matrix.Rotation(s * .16, 4, 'Z'), verts=bm.verts); made.append(obj('shoe', bm, shoe, kind='sidney', smooth=True))
-    # the rug: top edge held at his chest, the rest falls over arms, lap and knees
-    N, M = 64, 84; bm = bmesh.new(); u = bm.loops.layers.uv.verify(); half = .37
-    def start(i, j):
-        x = (i / N * 2 - 1) * half; t = j / M * 1.18
-        y0 = -.165 + .55 * max(0, abs(x) - .12) ** 1.6
-        return (x, y0 - t * .86, .872 - .35 * max(0, abs(x) - .1) - t * .05)
-    g = [[bm.verts.new(start(i, j)) for i in range(N + 1)] for j in range(M + 1)]
-    for j in range(M):
-        for i in range(N):
-            f = bm.faces.new((g[j][i], g[j+1][i], g[j+1][i+1], g[j][i+1]))
-            for lp, (a, b) in zip(f.loops, ((i, j), (i, j+1), (i+1, j+1), (i+1, j))): lp[u].uv = (a / N * 2 * half / .42, b / M * 1.18 / .42)
-    rug = obj('kneerug', bm, plaid, kind='sidney', smooth=True, uv='own')
-    vg = rug.vertex_groups.new(name='pin'); 
-    for j in range(3):                                # only the middle of the edge is tucked in; the corners fall
-        for i in range(N + 1):
-            k = 1 - min(1, max(0, (abs(i / N * 2 - 1) - .42) / .16))
-            if k > 0: vg.add([j * (N + 1) + i], k * (1 if j == 0 else .6), 'REPLACE')
-    solids = made + chair
-    for o in solids:
-        c = o.modifiers.new('hit', 'COLLISION'); o.collision.thickness_outer = .008; o.collision.cloth_friction = 25
-    c = rug.modifiers.new('cloth', 'CLOTH'); s = c.settings; s.quality = 8; s.mass = .5; s.tension_stiffness = s.compression_stiffness = 25; s.shear_stiffness = 10; s.bending_stiffness = 1.2; s.air_damping = 2
-    s.vertex_group_mass = 'pin'; c.collision_settings.distance_min = .008; c.collision_settings.collision_quality = 4; c.collision_settings.use_self_collision = True; c.collision_settings.self_distance_min = .006
-    scene = bpy.context.scene; scene.frame_end = 90; c.point_cache.frame_end = 90
-    for f in range(1, 91): scene.frame_set(f)
-    dg = bpy.context.evaluated_depsgraph_get(); me = bpy.data.meshes.new_from_object(rug.evaluated_get(dg)); rug.modifiers.clear(); rug.data = me
-    so = rug.modifiers.new('s', 'SOLIDIFY'); so.thickness = .007; bpy.context.view_layer.objects.active = rug; bpy.ops.object.modifier_apply(modifier='s')
-    for o in solids: o.modifiers.remove(o.modifiers['hit'])
-    scene.frame_set(1); return made + [rug]
+from mathutils.bvhtree import BVHTree
+SIZE = .95                                   # body scale
+WIDE = .42; TALL = WIDE * 4 / 3               # the portrait's width and height in metres
+def body(folder, coat_png, hip=(0, -.035, .528)):
+    old = set(bpy.data.objects); bpy.ops.wm.fbx_import(filepath=glob.glob(f'{folder}/**/Business_Male_01.fbx', recursive=True)[0]); bpy.context.view_layer.update()
+    new = [o for o in bpy.data.objects if o not in old]; arm = next(o for o in new if o.type == 'ARMATURE'); me = next(o for o in new if o.type == 'MESH')
+    B = arm.pose.bones; mw = arm.matrix_world.copy(); imw = mw.inverted(); up = bpy.context.view_layer.update
+    P = lambda n: mw @ B['Bip01 ' + n].head
+    def spin(n, R):                                          # turn a bone about its own joint, in room directions
+        b = B['Bip01 ' + n]; p = mw @ b.head; b.matrix = imw @ Matrix.Translation(p) @ R.to_4x4() @ Matrix.Translation(-p) @ mw @ b.matrix; up()
+    def aim(n, child, to, twist=0):
+        a = (P(child) - P(n)).normalized(); t = Vector(to).normalized(); spin(n, a.rotation_difference(t).to_matrix())
+        if twist: spin(n, Matrix.Rotation(twist, 3, t))
+    spin('Pelvis', Matrix.Rotation(-.10, 3, 'X'))              # leaning back a little, back slightly rounded
+    spin('Spine1', Matrix.Rotation(.05, 3, 'X')); spin('Spine2', Matrix.Rotation(.08, 3, 'X'))
+    for s, L in ((1, 'L'), (-1, 'R')):
+        aim(f'{L} Thigh', f'{L} Calf', (s * .20, -1, -.10 if s > 0 else -.13)); aim(f'{L} Calf', f'{L} Foot', (s * .05, -.10 if s > 0 else .04, -1))
+        aim(f'{L} Foot', f'{L} Toe0', (s * .25, -1, -.80))
+        aim(f'{L} UpperArm', f'{L} Forearm', (s * .30, -.10, -1)); aim(f'{L} Forearm', f'{L} Hand', (-s * .50, -1, -.46), s * 1.45)
+        aim(f'{L} Hand', f'{L} Finger2', (-s * .10, -1, -.22), s * .15)
+        for f in range(1, 5):
+            for j, a in (('', .12), ('1', .22), ('2', .16)):
+                n = f'{L} Finger{f}{j}'
+                if 'Bip01 ' + n in B: spin(n, Matrix.Rotation(a, 3, 'X'))
+    up(); dg = bpy.context.evaluated_depsgraph_get(); m = bpy.data.meshes.new_from_object(me.evaluated_get(dg)); m.transform(me.matrix_world)
+    hips = (P('L Thigh') + P('R Thigh')) / 2; eyes = (P('LEye') + P('REye')) / 2
+    T = Matrix.Translation(hip) @ Matrix.Scale(SIZE, 4) @ Matrix.Translation(-hips); m.transform(T)
+    lowest = {s: min(v.co.z for v in m.vertices if v.co.x * s > 0) for s in (1, -1)}; hands = [T @ P(f'{L} Hand') for L in 'LR']
+    print('FEET', lowest, 'EYES', T @ eyes, 'HANDS', hands, 'KNEES', T @ P('L Calf'), flush=True)
+    bm = bmesh.new(); bm.from_mesh(m); u = bm.loops.layers.uv.active
+    keep = [i for i, x in enumerate(m.materials) if 'body' in x.name][0]; drop = []
+    for f in bm.faces:
+        c = sum((l[u].uv for l in f.loops), Vector((0, 0))) / len(f.loops)
+        if f.material_index != keep or (.36 < c.x < .605 and c.y < .147): drop.append(f)      # head, eyes, necktie
+        f.material_index = 0; f.smooth = True
+    bmesh.ops.delete(bm, geom=drop, context='FACES')
+    out = bpy.data.meshes.new('body'); bm.to_mesh(out); bm.free()
+    for o in new: bpy.data.objects.remove(o)
+    o = bpy.data.objects.new('body', out); bpy.context.scene.collection.objects.link(o); o['kind'] = 'sidney'; o.data.uv_layers[0].name = 'UVMap'
+    return o, T @ eyes
+def relief(npz, bodyobj, eyes, out):
+    """A grid over the portrait. Head depth comes from the picture; the chest is laid just over the modeled coat."""
+    z = np.load(npz); d = z['d']; H, W = d.shape; near, far = z['near'], z['out']
+    NX, NY = 108, 144; top = eyes.z + .012 + TALL * .373; left = -.446 * WIDE      # the eyes sit 37.3% down the picture, the nose 44.6% across
+    bm = bmesh.new(); bm.from_mesh(bodyobj.data); tree = BVHTree.FromBMesh(bm); bm.free()
+    nose = d[int(.44 * H), int(.446 * W)]; pos = np.zeros((NY + 1, NX + 1, 3), np.float32)
+    face = eyes.y - .045
+    for j in range(NY + 1):
+        for i in range(NX + 1):
+            v, h = j / NY, i / NX; py, px = min(H - 1, int(v * H)), min(W - 1, int(h * W)); x = left + h * WIDE; zz = top - v * TALL
+            y = face - (d[py, px] - nose) * .30
+            e = near[py, px] * WIDE / W; y += .034 * max(0, 1 - e / .022) ** 2                # round the outline away from you
+            hit = tree.ray_cast(Vector((x, -2, zz)), Vector((0, 1, 0)))[0]
+            beard = math.hypot((h - .452) / .215, (v - .585) / .128)              # above and inside this oval is head; the rest is clothing
+            k = 0 if v < .585 else min(1, max(0, (beard - 1) / .10))
+            if k and hit is not None: y = y * (1 - k) + (hit.y - .005 - .012 * max(0, 1 - abs(h - .43) / .12) * (d[py, px] > .66)) * k
+            elif k: y = min(y, face + .10)
+            pos[j, i] = (x, y, zz)
+    from scipy.ndimage import median_filter
+    pos[..., 1] = np.minimum(median_filter(pos[..., 1], 3), face + .115)
+    np.stack([pos[..., 0], pos[..., 2], -pos[..., 1]], -1).astype('<f4').tofile(out)       # x right, y up, z toward the visitor, from the chair's centre
+    print('RELIEF', pos[..., 1].min(), pos[..., 1].max(), 'top', top, 'bottom', top - TALL); return pos

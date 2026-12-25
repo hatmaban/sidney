@@ -24,9 +24,9 @@ export async function recordAndPlay(seconds, onPlay = () => {}) {
 // deliver theirs) and receives it again, so the headset does the same decoding work as in a real conversation.
 export async function connect() {
   const portrait = new Image(); portrait.src = 'assets/sidney-green.jpg'; await portrait.decode();
-  const film = document.createElement('canvas'); film.width = 720; film.height = 960; const g = film.getContext('2d'), began = performance.now();
+  const film = document.createElement('canvas'); film.width = 480; film.height = 640; const g = film.getContext('2d', { alpha: false }), began = performance.now();
   const draw = () => {
-    const t = (performance.now() - began) / 1000; g.fillStyle = '#00d129'; g.fillRect(0, 0, 720, 960);
+    const t = (performance.now() - began) / 1000; g.setTransform(2 / 3, 0, 0, 2 / 3, 0, 0); g.fillStyle = '#00d129'; g.fillRect(0, 0, 720, 960);
     g.save(); g.translate(360, 960); g.rotate(Math.sin(t * .9) * .008); const k = 1.02 + Math.sin(t * 1.6) * .004; g.scale(k, k); g.drawImage(portrait, -360, -960, 720, 960); g.restore();
     g.fillStyle = '#2a1613'; g.fillRect(130, 20, 460, 80); g.fillStyle = '#fff'; g.font = '46px Georgia'; g.textAlign = 'center'; g.fillText(`Live video  ${t.toFixed(1)} s`, 360, 76);
   };
@@ -36,6 +36,9 @@ export async function connect() {
   const video = document.createElement('video'); video.playsInline = video.muted = video.autoplay = true;
   const arrived = new Promise((done, fail) => { b.ontrack = e => { video.srcObject = new MediaStream([e.track]); video.onloadeddata = done; video.play().catch(fail); }; setTimeout(() => fail(new Error('no picture arrived within 15 seconds')), 15000); });
   stream.getTracks().forEach(t => a.addTrack(t, stream));
+  // Prefer the video format that headsets handle in hardware
+  const kinds = RTCRtpReceiver.getCapabilities('video')?.codecs ?? [], best = kinds.filter(k => k.mimeType === 'video/H264');
+  if (best.length) try { a.getTransceivers()[0].setCodecPreferences([...best, ...kinds.filter(k => k.mimeType !== 'video/H264')]); } catch { /* the usual order is fine */ }
   await a.setLocalDescription(); await b.setRemoteDescription(a.localDescription); await b.setLocalDescription(); await a.setRemoteDescription(b.localDescription);
   const stop = () => { clearInterval(timer); a.close(); b.close(); video.srcObject = null; };
   try { await arrived; } catch (e) { stop(); throw e; }

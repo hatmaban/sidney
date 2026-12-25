@@ -1,28 +1,29 @@
-// The visit: entering, moving, pointing at the card, and the two tests.
+// The visit: you sit across from Sidney. This file handles entering, looking, the card and the two tests.
 import * as THREE from 'three';
-import { build, room, update as roomUpdate, gaslight, firePlace } from './room.js';
+import { build, update as roomUpdate, flicker, gaslight, firePlace } from './room.js';
 import { sidney, seat, showVideo, showStill, update as sidneyUpdate } from './sidney.js';
 import { openMic, hasMic, loudness, recordAndPlay, connect } from './live.js';
 const $ = id => document.getElementById(id), say = t => { $('state').textContent = t; };
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5)); renderer.setSize(innerWidth, innerHeight);
-renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = 1.7;
-renderer.xr.enabled = true; renderer.xr.setReferenceSpaceType('local-floor'); renderer.xr.setFramebufferScaleFactor(1.1);
+renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = 1.85;
+renderer.xr.enabled = true; renderer.xr.setReferenceSpaceType('local');
 document.body.prepend(renderer.domElement);
 const scene = new THREE.Scene(); scene.background = new THREE.Color(0x05060a);
 const camera = new THREE.PerspectiveCamera(68, innerWidth / innerHeight, .05, 60);
-const visitor = new THREE.Group(); visitor.position.set(0, 0, .95); visitor.add(camera); camera.position.y = 1.5; scene.add(visitor, sidney);
+// Your eyes start here, level with his, whether you are really sitting or standing. Hold the Meta button to recenter.
+const visitor = new THREE.Group(); visitor.position.set(0, 1.24, .55); visitor.rotation.y = -Math.atan2(.62, 1.55); visitor.add(camera); scene.add(visitor, sidney);
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
 
 // ---- The card: four buttons and a place for results ----
-const card = new THREE.Group(); card.position.set(-.92, 1.1, .28); card.rotation.y = .95; scene.add(card);
+const card = new THREE.Group(); card.position.set(-.92, -.14, -.52); card.rotation.y = 1.05; visitor.add(card);
 const CW = 900, CH = 760, sheet = document.createElement('canvas'); sheet.width = CW; sheet.height = CH;
 const g = sheet.getContext('2d'), face = new THREE.CanvasTexture(sheet); face.colorSpace = THREE.SRGBColorSpace; face.anisotropy = 4;
 const plate = new THREE.Mesh(new THREE.PlaneGeometry(.54, .54 * CH / CW), new THREE.MeshBasicMaterial({ map: face, toneMapped: false, color: 0xe8e0d4 })); plate.renderOrder = 6; card.add(plate);
-const BUTTONS = [['mic', 40, 40], ['video', 460, 40], ['gas', 40, 175], ['height', 460, 175]].map(([id, x, y]) => ({ id, x, y, w: 400, h: 115 }));
-let hover = null, busy = {}, call = null, tall = 0, lines = ['Point at a button and pull the trigger.', 'Left stick walks, right stick turns.', 'A or X hides this card.'];
-const label = { mic: () => busy.mic ? 'Listening…' : 'Test microphone', video: () => busy.video ? 'Connecting…' : call ? 'Stop live video' : 'Test live video', gas: () => gaslight.bright ? 'Turn the gas low' : 'Turn the gas up', height: () => tall ? 'Stand up' : 'Sit down' };
+const BUTTONS = [['mic', 40, 40], ['video', 460, 40], ['gas', 40, 175], ['hide', 460, 175]].map(([id, x, y]) => ({ id, x, y, w: 400, h: 115 }));
+let hover = null, busy = {}, call = null, lines = ['Point at a button and pull the trigger.', 'A or X hides this card and brings it back.'];
+const label = { mic: () => busy.mic ? 'Listening…' : 'Test microphone', video: () => busy.video ? 'Connecting…' : call ? 'Stop live video' : 'Test live video', gas: () => gaslight.bright ? 'Turn the gas low' : 'Turn the gas up', hide: () => 'Hide this card' };
 function drawCard(level = 0) {
   g.fillStyle = '#f3e9d2'; g.fillRect(0, 0, CW, CH); g.strokeStyle = '#a58a55'; g.lineWidth = 6; g.strokeRect(14, 14, CW - 28, CH - 28);
   g.textBaseline = 'middle'; g.textAlign = 'center'; g.font = '42px Georgia, serif';
@@ -55,11 +56,11 @@ const press = {
     busy.video = false; drawCard();
   },
   gas() { gaslight.toggle(); drawCard(); },
-  height() { tall = tall ? 0 : -.38; visitor.position.y = tall; drawCard(); }
+  hide() { card.visible = false; }
 };
 setInterval(async () => {
   if (!call) return; const s = await call.stats(); if (!call || busy.mic) return;
-  lines = [`Live video: ${s.width} × ${s.height}, ${Math.round(s.fps)} pictures a second.`, `The room: ${Math.round(speed)} pictures a second.`, 'Sidney should sway gently while the seconds count up above him.']; drawCard();
+  lines = [`Live video: ${s.width} × ${s.height}, ${Math.round(s.fps)} pictures a second.`, `The room: ${Math.round(speed)} pictures a second.`, 'The seconds should count up smoothly above him.']; drawCard();
 }, 1500);
 
 // ---- Pointing, with controllers, hands or a mouse ----
@@ -71,7 +72,7 @@ const pointers = [0, 1].map(i => {
   const from = () => { turn.extractRotation(c.matrixWorld); ray.ray.origin.setFromMatrixPosition(c.matrixWorld); ray.ray.direction.set(0, 0, -1).applyMatrix4(turn); return aim(); };
   c.addEventListener('selectstart', () => { context(); const id = from()?.id; if (id) press[id](); }); return { c, beam, from };
 });
-let yaw = 0, pitch = -.06, drag = null; const keys = {}, mouse = new THREE.Vector2();
+let yaw = 0, pitch = -.04, drag = null; const mouse = new THREE.Vector2();
 const under = e => { mouse.set(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2); ray.setFromCamera(mouse, camera); return aim()?.id ?? null; };
 renderer.domElement.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY, far: 0 }; });
 addEventListener('pointermove', e => {
@@ -79,26 +80,13 @@ addEventListener('pointermove', e => {
   else if (!renderer.xr.isPresenting) { const h = under(e); if (h !== hover) { hover = h; drawCard(); } renderer.domElement.style.cursor = h ? 'pointer' : 'grab'; }
 });
 addEventListener('pointerup', e => { if (drag && drag.far < 6) { const id = under(e); if (id) { context(); press[id](); } } drag = null; });
-addEventListener('keydown', e => { keys[e.key.toLowerCase()] = true; if (e.key.toLowerCase() === 'h') card.visible = !card.visible; }); addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+addEventListener('keydown', e => { if (e.key.toLowerCase() === 'h') card.visible = !card.visible; });
 
-// ---- Walking, kept clear of the walls, Sidney and the furniture ----
-const head = new THREE.Vector3(), step = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0); let snapped = false; const held = {};
-const clear = (x, z) => x > -1.55 && x < 1.0 && z < 1.35 && z > -1.6 && Math.hypot(x - .62, z + 1) > .85 && !(x > .75 && z > -.1);
-function walk(dt) {
-  let mx = 0, mz = 0;
-  if (renderer.xr.isPresenting) {
-    for (const { c } of pointers) {
-      const pad = c.userData.source?.gamepad, side = c.userData.source?.handedness; if (!pad) continue; const x = pad.axes[2] ?? 0, y = pad.axes[3] ?? 0;
-      if (side === 'left') { if (Math.hypot(x, y) > .2) { mx = x; mz = y; } }
-      else if (Math.abs(x) > .7) { if (!snapped) { snapped = true; camera.getWorldPosition(head); const a = -Math.sign(x) * Math.PI / 6; step.copy(visitor.position).sub(head).applyAxisAngle(UP, a); visitor.position.set(head.x + step.x, visitor.position.y, head.z + step.z); visitor.rotation.y += a; } }
-      else if (Math.abs(x) < .3) snapped = false;
-      const down = !!pad.buttons[4]?.pressed; if (down && !held[side]) card.visible = !card.visible; held[side] = down;
-    }
-  } else { mx = (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0); mz = (keys.s || keys.arrowdown ? 1 : 0) - (keys.w || keys.arrowup ? 1 : 0); camera.rotation.set(pitch, yaw, 0, 'YXZ'); }
-  if (!mx && !mz) return;
-  camera.getWorldDirection(step); const a = Math.atan2(-step.x, -step.z); step.set(mx, 0, mz).applyAxisAngle(UP, a).multiplyScalar(1.1 * dt); camera.getWorldPosition(head);
-  if (clear(head.x + step.x, head.z) || !clear(head.x, head.z)) visitor.position.x += step.x;
-  if (clear(head.x, head.z + step.z) || !clear(head.x, head.z)) visitor.position.z += step.z;
+// ---- Looking, and the button that hides the card ----
+const head = new THREE.Vector3(), ahead = new THREE.Vector3(), held = {};
+function look() {
+  if (!renderer.xr.isPresenting) return void camera.rotation.set(pitch, yaw, 0, 'YXZ');
+  for (const { c } of pointers) { const s = c.userData.source, down = !!s?.gamepad?.buttons[4]?.pressed; if (down && !held[s.handedness]) card.visible = !card.visible; if (s) held[s.handedness] = down; }
 }
 
 // ---- Quiet room sounds: the fire and the clock, made here rather than recorded ----
@@ -113,22 +101,22 @@ function sounds() {
   const click = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate); click.getChannelData(0).forEach((_, i, a) => { a[i] = Math.random() * 2 - 1; });
   let beat = 0; setInterval(() => burst(clock, beat++ % 2 ? 1500 : 1900, 9, .8, .05), 1000);
   (function crackle() { burst(fire, 900 + Math.random() * 3500, 2, .15 + Math.random() * .5, .012 + Math.random() * .03); setTimeout(crackle, 60 + Math.random() ** 3 * 1600); })();
-  setInterval(() => { camera.getWorldPosition(head); camera.getWorldDirection(step); if (ears.positionX) { ears.positionX.value = head.x; ears.positionY.value = head.y; ears.positionZ.value = head.z; ears.forwardX.value = step.x; ears.forwardY.value = step.y; ears.forwardZ.value = step.z; } }, 100);
+  setInterval(() => { camera.getWorldPosition(head); camera.getWorldDirection(ahead); if (ears.positionX) { ears.positionX.value = head.x; ears.positionY.value = head.y; ears.positionZ.value = head.z; ears.forwardX.value = ahead.x; ears.forwardY.value = ahead.y; ears.forwardZ.value = ahead.z; } }, 100);
 }
 
 // ---- Coming in ----
 $('mic').onclick = async () => { try { await openMic(context()); $('mic').textContent = 'Microphone ready'; $('mic').disabled = true; } catch (e) { say('The microphone was not allowed. You can still look around.'); } };
-$('flat').onclick = () => { $('door').remove(); sounds(); lines = ['Drag to look around. W, A, S and D walk.', 'Press H to hide this card.']; drawCard(); };
+$('flat').onclick = () => { $('door').remove(); sounds(); lines = ['Drag to look around.', 'Press H to hide this card and bring it back.']; drawCard(); };
 $('vr').onclick = async () => {
   try {
-    context(); const session = await navigator.xr.requestSession('immersive-vr', { requiredFeatures: ['local-floor'], optionalFeatures: ['hand-tracking'] });
-    await renderer.xr.setSession(session); renderer.xr.setFoveation(.6); sounds();
+    context(); const session = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['hand-tracking'] });
+    await renderer.xr.setSession(session); renderer.xr.setFoveation(1); sounds();
   } catch (e) { say('VR could not start: ' + e.message); }
 };
 const clockwork = new THREE.Clock();
 function frame() {
   const dt = Math.min(clockwork.getDelta(), .1); if (dt) speed += (1 / dt - speed) * .03;
-  walk(dt); roomUpdate(dt); sidneyUpdate(camera, gaslight.bright ? 1 : .35);
+  look(); roomUpdate(dt); sidneyUpdate(dt, gaslight.bright ? 1 : .22, flicker);
   if (renderer.xr.isPresenting) { let h = null; for (const p of pointers) { p.beam.visible = !!p.c.userData.source && card.visible; const hit = p.from(); p.beam.scale.z = hit ? hit.far : 1.2; h = hit?.id ?? h; } if (h !== hover) { hover = h; drawCard(); } }
   renderer.render(scene, camera);
 }

@@ -1,8 +1,8 @@
 # Builds Sidney's parlor in Blender and saves parlor.blend. Metres; +Y is the fireplace wall, Z is up.
-# Usage: python room.py <Poly Haven models> <Poly Haven textures> <painted textures> <out.blend>
+# Usage: python room.py <Poly Haven models> <Poly Haven textures> <painted textures> <out.blend> <Rocketbox Assets folder> <depth.npz> <relief.bin>
 import bpy, bmesh, sys, math, random, os
 from mathutils import Vector, Matrix
-MODELS, PH, OWN, OUT = sys.argv[1:5]
+MODELS, PH, OWN, OUT, PEOPLE, DEPTH, RELIEF = sys.argv[1:8]
 random.seed(11)
 pi = math.pi
 W, L, H = 4.2, 5.0, 3.1                 # room
@@ -63,7 +63,7 @@ ink = mat('ink', (.01, .01, .015), rough=.08)
 fern = mat('dark', (.02, .014, .01), rough=.9)
 
 # ---------- shape helpers: everything gets UVs in metres divided by the tile size ----------
-TILE = {'wallpaper': (.8, .53), 'walnut': (1.1, 1.1), 'floor': (1.7, 1.7), 'drape': (.62, .41), 'lace': (.62, .41), 'tiles': (.305, .305), 'frieze': (.86, .43), 'coat': (.35, .35)}
+TILE = {'wallpaper': (.8, .53), 'walnut': (1.1, 1.1), 'floor': (1.7, 1.7), 'drape': (.62, .41), 'lace': (.62, .41), 'tiles': (.305, .305), 'frieze': (.86, .43)}
 def obj(name, bm, m, kind='shell', smooth=False, uv='box', shell_uv=True):
     me = bpy.data.meshes.new(name); 
     if uv == 'box':
@@ -434,12 +434,17 @@ def prop(n, at, turn=0, scale=1, keep=None, ratio=None, tag='prop', tilt=None, d
         if ratio:
             md = o.modifiers.new('d', 'DECIMATE'); md.ratio = ratio; bpy.context.view_layer.objects.active = o; bpy.ops.object.modifier_apply(modifier='d')
     print('PROP', n, sum(len(o.data.loop_triangles) or len(o.data.polygons) for o in ms), [round(max((M@Vector(p) if 0 else p)[i] for p in [v.co for o in ms for v in o.data.vertices]), 2) for i in range(3)]); return ms
-SX, SY = .62, 1.0; face = -math.atan2(SX - 0, SY + .95)      # Sidney's chair looks at the visitor
+SX, SY = .62, 1.0; face = -math.atan2(SX, SY + .55)      # Sidney's chair looks at the visitor
 chair = prop('ArmChair_01', (0, 0, 0), 0, 1.04, cover='claret')
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import figure
-body = figure.build(tube, obj, (mat('coat', tex=own('coat'), rough=1), mat('plaid', tex=own('plaid'), rough=1), mat('shoe', (.012, .01, .009), rough=.25)), chair)
-for o in chair + body: o.data.transform(Matrix.Translation((SX, SY, .012)) @ Matrix.Rotation(face, 4, 'Z'))
-prop('GreenChair_01', (0, -1.62, .012), pi)
+him, eyes = figure.body(PEOPLE, None); him.data.materials.append(mat('suit', tex=own('suit'), rough=.85)) if not him.data.materials else him.data.materials.__setitem__(0, mat('suit', tex=own('suit'), rough=.85))
+while len(him.data.materials) > 1: him.data.materials.pop()
+figure.relief(DEPTH, him, eyes, RELIEF)
+bm = bmesh.new(); bmesh.ops.create_uvsphere(bm, u_segments=24, v_segments=14, radius=1)      # the back of his head, for the mirror
+bmesh.ops.transform(bm, matrix=Matrix.Translation((0, eyes.y + .085, eyes.z + .012)) @ Matrix.Diagonal((.072, .085, .098, 1)), verts=bm.verts)
+hair = obj('hair', bm, mat('hair', (.17, .165, .155), rough=.9), kind='sidney', smooth=True)
+for o in chair + [him, hair]: o.data.transform(Matrix.Translation((SX, SY, .012)) @ Matrix.Rotation(face, 4, 'Z'))
+prop('GreenChair_01', (-.03, -.62, .012), pi + face)
 prop('Sofa_01', (X1-.4, -.62, 0), -pi/2, cover='gold')
 prop('vintage_grandfather_clock_01', (1.72, Y1-.25, 0), 0, drop=['glass'])
 prop('round_wooden_table_01', (1.42, 1.38, 0), .3, .62 )

@@ -1,34 +1,39 @@
-// Sidney himself: a flat picture of his head and shoulders that sits on the modeled coat and knee rug.
-// The picture can be a still or a live video. Either way it should have a plain green background, which is removed here.
+// Sidney's head and shirt front: his picture laid over a sculpted relief, so his nose, beard and collar have real
+// depth. The picture can be a still or a live video. Either way it should have a plain green background and the
+// framing of assets/sidney-green.jpg. His body, hands and chair are part of the room model.
 import * as THREE from 'three';
 export const sidney = new THREE.Group();
-const CHAIR = [.62, 1.0], TURN = -Math.atan2(.62, 1.95);      // same numbers as build/room.py
-const WIDE = .404, TALL = WIDE * 4 / 3, TOP = 1.398;           // life size, crown of the head at 1.31 m
-const look = new THREE.Group(); sidney.position.set(CHAIR[0], 0, -CHAIR[1]); sidney.rotation.y = TURN; sidney.add(look);
+const CHAIR = [.62, .012, -1.0], TURN = -Math.atan2(.62, 1.55), NX = 108, NY = 144;      // same numbers as build/room.py and build/figure.py
+sidney.position.set(...CHAIR); sidney.rotation.y = TURN;
 
-const material = new THREE.ShaderMaterial({ transparent: true, side: 2, uniforms: { map: { value: null }, tint: { value: new THREE.Color(1, 1, 1) } },
-  vertexShader: 'varying vec2 vUv; void main(){vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-  fragmentShader: `uniform sampler2D map; uniform vec3 tint; varying vec2 vUv;
+const material = new THREE.ShaderMaterial({ transparent: true, uniforms: { map: { value: null }, gas: { value: 1 }, fire: { value: 1 }, time: { value: 0 } },
+  vertexShader: `uniform float time; varying vec2 vUv; varying vec3 vN, vW;
+    void main(){ vUv=uv; vec3 p=position, n=normal;                      // a living man is never quite still
+      float w=smoothstep(.22,.55,uv.y), a=(sin(time*.61)+.6*sin(time*1.07+1.))*.009*w, b=(sin(time*.43+2.)+.5*sin(time*.9))*.007*w; vec3 neck=vec3(0.,1.12,.02); p-=neck;
+      p=vec3(p.x*cos(a)+p.z*sin(a),p.y,-p.x*sin(a)+p.z*cos(a)); p=vec3(p.x,p.y*cos(b)-p.z*sin(b),p.y*sin(b)+p.z*cos(b)); p+=neck; p.z+=.0012*sin(time*1.5)*(1.-w);
+      vec4 q=modelMatrix*vec4(p,1.); vW=q.xyz; vN=normalize(mat3(modelMatrix)*n); gl_Position=projectionMatrix*viewMatrix*q; }`,
+  fragmentShader: `uniform sampler2D map; uniform float gas, fire; varying vec2 vUv; varying vec3 vN, vW;
     vec3 linear(vec3 c){return mix(c/12.92,pow((c+.055)/1.055,vec3(2.4)),step(.04045,c));}
-    void main(){ vec3 c=texture2D(map,vUv).rgb; float over=c.g-max(c.r,c.b);
-      float a=1.-smoothstep(.06,.42,over); c.g=min(c.g,max(c.r,c.b)*1.02);
-      a*=smoothstep(0.,.07,vUv.y)*smoothstep(0.,.05,vUv.x)*smoothstep(0.,.03,1.-vUv.x); if(a<.01) discard;
-      vec3 l=linear(c)*tint; if(!gl_FrontFacing) l=vec3(.02,.018,.017);
-      gl_FragColor=vec4(l,a);
+    void main(){ vec3 c=texture2D(map,vUv).rgb; float h=vUv.x, v=1.-vUv.y;
+      float a=1.-smoothstep(.06,.42,c.g-max(c.r,c.b)); c.g=min(c.g,max(c.r,c.b)*1.02);
+      float beard=length(vec2((h-.452)/.215,(v-.585)/.128)), head=v<.585?1.:1.-smoothstep(1.03,1.15,beard);
+      float half_=.20-.13*clamp((v-.70)/.28,0.,1.), chest=smoothstep(.70,.745,v)*(1.-smoothstep(half_,half_+.07,abs(h-.425)))*(1.-smoothstep(.90,.985,v));
+      a*=max(head,chest)*smoothstep(0.,.02,h)*smoothstep(0.,.02,1.-h); if(a<.02) discard;
+      vec3 n=normalize(vN);                                               // light him from the gasolier, the lamp and the fire
+      float g=max(0.,dot(n,normalize(vec3(-.1,2.35,.0)-vW))), l=max(0.,dot(n,normalize(vec3(1.52,1.15,-1.52)-vW))), f=max(0.,dot(n,normalize(vec3(-.45,.45,-2.1)-vW)));
+      vec3 light=vec3(1.,.71,.46)*gas*(.27+.70*g+.35*l)+vec3(1.,.42,.15)*fire*(.05+.7*f)+vec3(.10,.09,.09);
+      gl_FragColor=vec4(linear(c)*light,a);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }` });
-const picture = new THREE.Mesh(new THREE.PlaneGeometry(WIDE, TALL), material);
-picture.position.set(0, TOP - TALL / 2, .155); picture.renderOrder = 2; look.add(picture);
 
 let still = null, moving = null;
-export async function seat() { still = await new THREE.TextureLoader().loadAsync('assets/sidney-green.jpg'); still.anisotropy = 4; material.uniforms.map.value = still; }
-export function showVideo(video) { moving = new THREE.VideoTexture(video); material.uniforms.map.value = moving; }
-export function showStill() { moving?.dispose(); moving = null; material.uniforms.map.value = still; }
-
-const eye = new THREE.Vector3();
-export function update(camera, gas) {                          // he turns a little toward you, never far enough to look flat
-  camera.getWorldPosition(eye); sidney.worldToLocal(eye);
-  const want = THREE.MathUtils.clamp(Math.atan2(eye.x, Math.max(.3, eye.z)), -.35, .35); look.rotation.y += (want - look.rotation.y) * .06;
-  material.uniforms.tint.value.setRGB(1.0, .74, .50).multiplyScalar(.35 + .55 * gas);
+export async function seat() {
+  const [spots, picture] = await Promise.all([fetch('assets/relief.bin?v=3').then(r => r.arrayBuffer()), new THREE.TextureLoader().loadAsync('assets/sidney-green.jpg')]);
+  const form = new THREE.PlaneGeometry(1, 1, NX, NY); form.setAttribute('position', new THREE.BufferAttribute(new Float32Array(spots), 3)); form.computeVertexNormals();
+  const bust = new THREE.Mesh(form, material); bust.renderOrder = 2; bust.frustumCulled = false; sidney.add(bust);
+  still = picture; still.colorSpace = THREE.NoColorSpace; still.anisotropy = 4; material.uniforms.map.value = still;
 }
+export function showVideo(video) { moving = new THREE.VideoTexture(video); moving.colorSpace = THREE.NoColorSpace; material.uniforms.map.value = moving; }
+export function showStill() { moving?.dispose(); moving = null; material.uniforms.map.value = still; }
+export function update(dt, gas, fire) { const u = material.uniforms; u.time.value += dt; u.gas.value += (gas - u.gas.value) * Math.min(1, dt * 1.6); u.fire.value = fire; }

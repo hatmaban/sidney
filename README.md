@@ -2,22 +2,24 @@
 
 A small Washington, D.C. parlor of the 1890s for the Quest 2, with Sidney Morris Davis in his armchair. Open the page in the headset's browser and press **Enter VR**.
 
-Sidney is a still picture for now. **Test live video** on the card sends his portrait through a practice video call inside the page, to show that the headset can receive and draw live video. **Test microphone** records four seconds and plays them back. Nothing is sent anywhere.
+You sit in a chair facing him, whether you are really sitting or standing. Hold the Meta button to recenter.
+
+Sidney's face is a still picture for now, laid over a sculpted relief so that it has real depth. **Test live video** on the card sends his portrait through a practice video call inside the page, to show that the headset can receive and draw live video. **Test microphone** records four seconds and plays them back. Nothing is sent anywhere.
 
 ## Files
 
-- `index.html`, `main.js`: the visit, walking, the card and the two tests
+- `index.html`, `main.js`: the visit, the card and the two tests
 - `room.js`: loads the room, its lights, the fire and the mirror
-- `sidney.js`: his picture in the chair, with the green background removed
+- `sidney.js`: his head, made from the picture and `assets/relief.bin`, with the green background removed
 - `live.js`: the microphone and the video call. This is the file to change when a video service is chosen.
-- `assets/`: the finished room (`parlor.glb`), its light (`light.jpg`, `light.json`) and the portrait on green
+- `assets/`: the finished room (`parlor.glb`), its light (`light.jpg`, `light.json`), the portrait on green and its relief
 - `build/`: the scripts that made the assets
 
 To try it on a computer, run `python3 -m http.server` here and open `http://localhost:8000`.
 
 ## Rebuilding the room
 
-Needs Python 3.13 with `bpy`, `numpy`, `scipy`, `pillow` and `onnxruntime`, Node with `@gltf-transform/core`, `@gltf-transform/extensions`, `@gltf-transform/functions`, `meshoptimizer` and `sharp`, and 1k downloads of the Poly Haven models and textures named in the scripts. Each script lists its arguments at the top. Run them in this order: `cutout.py`, `textures.py`, `room.py`, `bake.py`, `pack.mjs`.
+Needs Python 3.13 with `bpy`, `numpy`, `scipy`, `pillow` and `onnxruntime`, Node with `@gltf-transform/core`, `@gltf-transform/extensions`, `@gltf-transform/functions`, `meshoptimizer` and `sharp`, 1k downloads of the Poly Haven models and textures named in the scripts, the `Business_Male_01` avatar from Microsoft Rocketbox, and the Depth Anything V2 Small and IS-Net models in ONNX form. Each script lists its arguments at the top. Run them in this order: `cutout.py`, `depth.py`, `textures.py`, `room.py`, `bake.py`, `pack.mjs`.
 
 ## What is period and what is invented
 
@@ -25,4 +27,4 @@ The room is a typical middle-class parlor, not a record of Sidney's own home, wh
 
 ## Sources
 
-Furniture, ornaments, paintings, floor, wood, brick and damask textures: [Poly Haven](https://polyhaven.com) (CC0), some recolored. Wallpaper colors, frieze, rug, lace, tiles, sketch and the room itself were made for this project. The portrait was supplied by Rick. 3D by [Three.js](https://threejs.org) (MIT).
+Furniture, ornaments, paintings, floor, wood, brick and damask textures: [Poly Haven](https://polyhaven.com) (CC0), some recolored. Wallpaper colors, frieze, rug, lace, tiles, sketch and the room itself were made for this project. Sidney's body and hands: [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) (MIT, see `LICENSE-rocketbox.md`), changed. The relief of his face was estimated from the portrait with Depth Anything V2 Small (Apache 2.0). The portrait was supplied by Rick. 3D by [Three.js](https://threejs.org) (MIT).

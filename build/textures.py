@@ -1,5 +1,5 @@
 # Paints the parlor's own textures: wallpaper, frieze, rug, lace, tiles, paper and the view outside.
-# Usage: python textures.py <folder of Poly Haven 1k textures> <output folder> <folder of Poly Haven models>
+# Usage: python textures.py <folder of Poly Haven 1k textures> <output folder> <folder of Poly Haven models> <Rocketbox Assets folder>
 import sys, math, random
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageChops
@@ -262,15 +262,15 @@ def cover(model, cloth, wood, out, figure=0):
 cover('ArmChair_01/textures/Armchair_01_diff_1k.jpg', '5c1c1e', '5a3420', 'claret.png')
 cover('Sofa_01/textures/Sofa_01_diff_1k.jpg', '8a6c30', '6a3d24', 'gold.png', .35)
 
-# Wool: a dark coat cloth, and a checked knee rug
-def wools():
-    n = rng.normal(size=(512, 512)).astype(np.float32); t = gaussian_filter(n, (.4, 1.4), mode='wrap') * .5 + gaussian_filter(n, 5, mode='wrap') * 1.2
-    save(hexc('1d1c1f') * (1 + t * .55)[..., None], 'coat.png')
-    p = np.arange(512); a = np.broadcast_to(hexc('4a4636'), (512, 512, 3)).copy()
-    def band(lo, hi, c, k):
-        s = ((p % 256 >= lo) & (p % 256 < hi)).astype(np.float32) * k
-        for sh in (s[:, None], s[None, :]): a[:] = a * (1 - sh[..., None]) + hexc(c) * sh[..., None]
-    band(0, 84, '23302c', .62); band(120, 128, 'a08a55', .7); band(150, 190, '5a2320', .55); band(212, 220, 'a08a55', .7)
-    y, x = np.mgrid[0:512, 0:512]; twill = ((x + y) % 6 < 3) * .12 - .06
-    save(a * (1 + twill + t * .5)[..., None], 'plaid.png')
-wools()
+# Sidney's suit: the avatar's own cloth, in the charcoal of the portrait, with older hands
+def suit():
+    import glob
+    a = np.asarray(Image.open(glob.glob(f'{sys.argv[4]}/**/m005_body_color.tga', recursive=True)[0]).convert('RGB')).astype(np.float32) / 255
+    y, x = np.mgrid[0:2048, 0:2048] / 2048; l = a.mean(2, keepdims=True)
+    out = l * np.array([1.0, .98, 1.02]) * 1.55 + .045
+    skin = ((y > .82) & ((x < .25) | (x > .75)))[..., None]; k = np.clip((l - .12) / .1, 0, 1)
+    hand = np.clip((a - l) * .62 + l, 0, 1) * np.array([1.0, .81, .69]); spots = np.clip(gaussian_filter(rng.normal(size=(2048, 2048)), 5) * 9 - 1.1, 0, 1)[..., None]
+    hand = hand * (1 - spots * .28 * np.array([.6, 1, 1.1])); out = np.where(skin, hand * k + out * (1 - k), out)
+    white = (l > .35) & ~skin; out = np.where(white, l * np.array([.93, .90, .82]), out)
+    save(Image.fromarray((np.clip(out, 0, 1) * 255).astype(np.uint8)).resize((1024, 1024), Image.LANCZOS), 'suit.png')
+suit()

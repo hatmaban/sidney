@@ -8,10 +8,12 @@ export const room = new THREE.Group();
 export const glow = { gas: { value: new THREE.Color() }, fire: { value: new THREE.Color() }, dusk: { value: new THREE.Color() } };
 const time = { value: 0 }, lightMap = { value: null }, low = { value: 0 };
 const TINT = { gas: [1, .64, .32], fire: [1, .38, .11], dusk: [.42, .55, 1] };
-const BAKE = '?v=2';                                    // change when the room is rebuilt, so headsets fetch model and light together
+const BAKE = '?v=3';                                    // change when the room is rebuilt, so headsets fetch model and light together
 let strength = { gas: 1, fire: 1, dusk: 1 }, gasNow = 1, gasWanted = 1;
 export const gaslight = { get bright() { return gasWanted === 1; }, toggle() { gasWanted = gasWanted === 1 ? .22 : 1; } };
 
+// Cloth, paper and plaster have no sheen, so they use a cheaper material. That is most of what the headset draws.
+const MATTE = /wallpaper|frieze|plaster|rug|drape|lace|fringe|paper|page|sketch|books|canvas|suit|hair|soot|potted|sofa|greenchair|bust|bark|coldcoal|dark/i;
 // The baked light replaces the usual light sums; reflections still come from the environment picture.
 function litByRoom(m, baked) {
   m.onBeforeCompile = s => {
@@ -25,7 +27,9 @@ function litByRoom(m, baked) {
         vec3 g = ${baked ? 'texture2D(uLight, vLuv).rgb' : 'vLight'}; g *= g;
         vec3 roomLight = g.r * uGas + g.g * uFire + g.b * uDusk;
         irradiance += PI * roomLight;
-        radiance += getIBLRadiance(geometryViewDir, geometryNormal, material.roughness) * min(1., .25 + 3. * dot(roomLight, vec3(.33)));`);
+        #ifdef STANDARD
+        radiance += getIBLRadiance(geometryViewDir, geometryNormal, material.roughness) * min(1., .25 + 3. * dot(roomLight, vec3(.33)));
+        #endif`);
   };
   m.customProgramCacheKey = () => baked ? 'lightmap' : 'vertexlight';
 }
@@ -78,11 +82,13 @@ export async function build(renderer, scene, tick = () => {}) {
     if (name === 'mirror') { mirror = o; return; }
     const baked = !!o.geometry.attributes.uv1, key = name + baked;
     if (!seen.has(key)) {
-      const m = o.material.clone(); litByRoom(m, baked);
+      let m = o.material.clone();
+      if (MATTE.test(name)) m = Object.assign(new THREE.MeshLambertMaterial({ map: m.map, color: m.color, alphaTest: m.alphaTest, transparent: m.transparent, side: m.side }), { name });
+      litByRoom(m, baked);
       if (m.map) m.map.anisotropy = 8;
       if (m.metalness === 1 && !m.metalnessMap) m.envMapIntensity = 1.6;
       if (name === 'lace') { m.side = 2; m.transparent = true; m.alphaTest = 0; m.depthWrite = false; }
-      if (/drape|fringe|plaid|paper/.test(name)) m.side = 2;
+      if (/drape|fringe|paper/.test(name)) m.side = 2;
       seen.set(key, m);
     }
     o.material = seen.get(key); if (name === 'lace') o.renderOrder = 1;
@@ -116,10 +122,11 @@ export async function build(renderer, scene, tick = () => {}) {
 }
 
 let t0 = 0;
+export let flicker = 1;
 export function update(dt) {
   time.value += dt; t0 += dt; gasNow += (gasWanted - gasNow) * Math.min(1, dt * 1.6);
   const f = 1 + .13 * Math.sin(t0 * 7.3) * Math.sin(t0 * 3.1) + .09 * Math.sin(t0 * 17.7 + Math.sin(t0 * 5));
-  glow.gas.value.setRGB(...TINT.gas).multiplyScalar(strength.gas * gasNow * 1.0);
+  flicker = f; glow.gas.value.setRGB(...TINT.gas).multiplyScalar(strength.gas * gasNow * 1.0);
   glow.fire.value.setRGB(...TINT.fire).multiplyScalar(strength.fire * f * 1.7);
   glow.dusk.value.setRGB(...TINT.dusk).multiplyScalar(strength.dusk * .3);
   low.value = gasNow; for (const s of lamps) if (s.isSprite) s.material.opacity = .25 + .75 * gasNow;
