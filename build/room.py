@@ -440,8 +440,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import figure
 him, eyes = figure.body(PEOPLE, None); him.data.materials.append(mat('suit', tex=own('suit'), rough=.85)) if not him.data.materials else him.data.materials.__setitem__(0, mat('suit', tex=own('suit'), rough=.85))
 while len(him.data.materials) > 1: him.data.materials.pop()
 figure.relief(DEPTH, him, eyes, RELIEF)
-bm = bmesh.new(); bmesh.ops.create_uvsphere(bm, u_segments=24, v_segments=14, radius=1)      # the back of his head, for the mirror
-bmesh.ops.transform(bm, matrix=Matrix.Translation((0, eyes.y + .085, eyes.z + .012)) @ Matrix.Diagonal((.072, .085, .098, 1)), verts=bm.verts)
+bm = bmesh.new(); bmesh.ops.create_uvsphere(bm, u_segments=24, v_segments=14, radius=1)      # the back of his head, for the mirror; kept well behind his face
+bmesh.ops.transform(bm, matrix=Matrix.Translation((0, eyes.y + .125, eyes.z + .012)) @ Matrix.Diagonal((.072, .072, .098, 1)), verts=bm.verts)
 hair = obj('hair', bm, mat('hair', (.17, .165, .155), rough=.9), kind='sidney', smooth=True)
 for o in chair + [him, hair]: o.data.transform(Matrix.Translation((SX, SY, .012)) @ Matrix.Rotation(face, 4, 'Z'))
 prop('GreenChair_01', (-.03, -.62, .012), pi + face)

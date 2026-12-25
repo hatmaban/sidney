@@ -5,6 +5,7 @@ from mathutils import Vector, Matrix
 from mathutils.bvhtree import BVHTree
 SIZE = .95                                   # body scale
 WIDE = .42; TALL = WIDE * 4 / 3               # the portrait's width and height in metres
+WRIST = (.378, -.205, .742); TWIST = (1.2, 0)   # where his wrists rest on the armrests
 def body(folder, coat_png, hip=(0, -.035, .528)):
     old = set(bpy.data.objects); bpy.ops.wm.fbx_import(filepath=glob.glob(f'{folder}/**/Business_Male_01.fbx', recursive=True)[0]); bpy.context.view_layer.update()
     new = [o for o in bpy.data.objects if o not in old]; arm = next(o for o in new if o.type == 'ARMATURE'); me = next(o for o in new if o.type == 'MESH')
@@ -20,12 +21,18 @@ def body(folder, coat_png, hip=(0, -.035, .528)):
     for s, L in ((1, 'L'), (-1, 'R')):
         aim(f'{L} Thigh', f'{L} Calf', (s * .20, -1, -.10 if s > 0 else -.13)); aim(f'{L} Calf', f'{L} Foot', (s * .05, -.10 if s > 0 else .04, -1))
         aim(f'{L} Foot', f'{L} Toe0', (s * .25, -1, -.80))
-        aim(f'{L} UpperArm', f'{L} Forearm', (s * .30, -.10, -1)); aim(f'{L} Forearm', f'{L} Hand', (-s * .50, -1, -.46), s * 1.45)
-        aim(f'{L} Hand', f'{L} Finger2', (-s * .10, -1, -.22), s * .15)
+        spin(f'{L} Clavicle', Matrix.Rotation(s * .13, 3, 'Y')); B[f'Bip01 {L} UpperArm'].scale = (1.08,) * 3; up()
+        S = P(f'{L} UpperArm'); E = P(f'{L} Forearm'); a, b = (E - S).length, (P(f'{L} Hand') - E).length
+        hips = (P('L Thigh') + P('R Thigh')) / 2; wrist = hips + (Vector((s * WRIST[0], WRIST[1], WRIST[2])) - Vector(hip)) / SIZE     # armrest, in the avatar's own space
+        d = wrist - S; far = min(d.length, a + b - .002); along = (a * a - b * b + far * far) / (2 * far); d.normalize()
+        pole = Vector((s * .25, .75, -.6)); pole = (pole - d * pole.dot(d)).normalized(); elbow = S + d * along + pole * math.sqrt(max(0, a * a - along * along))
+        aim(f'{L} UpperArm', f'{L} Forearm', elbow - S); aim(f'{L} Forearm', f'{L} Hand', wrist - P(f'{L} Forearm'), s * TWIST[0])
+        aim(f'{L} Hand', f'{L} Finger2', (s * -.10, -1, -.10), s * TWIST[1])
         for f in range(1, 5):
-            for j, a in (('', .12), ('1', .22), ('2', .16)):
+            for j, a in (('', .30), ('1', .55), ('2', .35)):
                 n = f'{L} Finger{f}{j}'
                 if 'Bip01 ' + n in B: spin(n, Matrix.Rotation(a, 3, 'X'))
+        T0 = Vector(hip); print('ELBOW', L, [round(v, 3) for v in (T0 + (P(f'{L} Forearm') - hips) * SIZE)], 'WRIST', [round(v, 3) for v in (T0 + (P(f'{L} Hand') - hips) * SIZE)], flush=True)
     up(); dg = bpy.context.evaluated_depsgraph_get(); m = bpy.data.meshes.new_from_object(me.evaluated_get(dg)); m.transform(me.matrix_world)
     hips = (P('L Thigh') + P('R Thigh')) / 2; eyes = (P('LEye') + P('REye')) / 2
     T = Matrix.Translation(hip) @ Matrix.Scale(SIZE, 4) @ Matrix.Translation(-hips); m.transform(T)

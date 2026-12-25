@@ -29,7 +29,7 @@ const material = new THREE.ShaderMaterial({ transparent: true, uniforms: { map: 
 
 let still = null, moving = null;
 export async function seat() {
-  const [spots, picture] = await Promise.all([fetch('assets/relief.bin?v=3').then(r => r.arrayBuffer()), new THREE.TextureLoader().loadAsync('assets/sidney-green.jpg')]);
+  const [spots, picture] = await Promise.all([fetch('assets/relief.bin?v=4').then(r => r.arrayBuffer()), new THREE.TextureLoader().loadAsync('assets/sidney-green.jpg')]);
   const form = new THREE.PlaneGeometry(1, 1, NX, NY); form.setAttribute('position', new THREE.BufferAttribute(new Float32Array(spots), 3)); form.computeVertexNormals();
   const bust = new THREE.Mesh(form, material); bust.renderOrder = 2; bust.frustumCulled = false; sidney.add(bust);
   still = picture; still.colorSpace = THREE.NoColorSpace; still.anisotropy = 4; material.uniforms.map.value = still;
