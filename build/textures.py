@@ -272,5 +272,6 @@ def suit():
     hand = np.clip((a - l) * .62 + l, 0, 1) * np.array([1.0, .81, .69]); spots = np.clip(gaussian_filter(rng.normal(size=(2048, 2048)), 5) * 9 - 1.1, 0, 1)[..., None]
     hand = hand * (1 - spots * .28 * np.array([.6, 1, 1.1])); out = np.where(skin, hand * k + out * (1 - k), out)
     white = (l > .35) & ~skin; out = np.where(white, l * np.array([.93, .90, .82]), out)
+    vest = ((x > .355) & (x < .61) & (y > .848))[..., None]; weave = .058 + .006 * rng.normal(size=(2048, 2048))[..., None]; out = np.where(vest, weave * np.array([1.0, .97, .98]), out)      # the modern necktie becomes a dark waistcoat
     save(Image.fromarray((np.clip(out, 0, 1) * 255).astype(np.uint8)).resize((1024, 1024), Image.LANCZOS), 'suit.png')
 suit()

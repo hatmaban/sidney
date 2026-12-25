@@ -1,7 +1,7 @@
 // Sidney's head and shirt front: his picture laid over a sculpted relief, so his nose, beard and collar have real
 // depth. The picture is his portrait or a live video of him, which is lined up with the portrait first. His body, hands and chair are part of the room model.
 import * as THREE from 'three';
-import { fit } from './fit.js?v=6';
+import { fit } from './fit.js?v=7';
 export const sidney = new THREE.Group();
 const CHAIR = [.62, .012, -1.0], TURN = -Math.atan2(.62, 1.55), NX = 108, NY = 144;      // same numbers as build/room.py and build/figure.py
 sidney.position.set(...CHAIR); sidney.rotation.y = TURN;
@@ -19,7 +19,7 @@ const material = new THREE.ShaderMaterial({ transparent: true, uniforms: { map: 
       vec3 c=mix(p,texture2D(map,vec2(at.x,1.-at.y)).rgb,edge.x*edge.y), s=keyed>.5?c:p;
       float a=1.-smoothstep(.06,.42,s.g-max(s.r,s.b)); if(keyed>.5) c.g=min(c.g,max(c.r,c.b)*1.02);
       float beard=length(vec2((h-.452)/.215,(v-.585)/.128)), head=v<.585?1.:1.-smoothstep(1.03,1.15,beard);
-      float half_=.20-.13*clamp((v-.70)/.28,0.,1.), chest=smoothstep(.70,.745,v)*(1.-smoothstep(half_,half_+.07,abs(h-.425)))*(1.-smoothstep(.90,.985,v));
+      float half_=min(.20-.13*clamp((v-.70)/.28,0.,1.),.62*(.98-v)), chest=smoothstep(.70,.745,v)*(1.-smoothstep(half_,half_+mix(.07,.012,smoothstep(.84,.94,v)),abs(h-.425)))*step(v,.99);   // the shirt narrows to a point where the waistcoat closes
       a*=max(head,chest)*smoothstep(0.,.02,h)*smoothstep(0.,.02,1.-h); if(a<.02) discard;
       vec3 n=normalize(vN);                                               // light him from the gasolier, the lamp and the fire
       float g=max(0.,dot(n,normalize(vec3(-.1,2.35,.0)-vW))), l=max(0.,dot(n,normalize(vec3(1.52,1.15,-1.52)-vW))), f=max(0.,dot(n,normalize(vec3(-.45,.45,-2.1)-vW)));
@@ -31,7 +31,7 @@ const material = new THREE.ShaderMaterial({ transparent: true, uniforms: { map: 
 
 let still = null, moving = null;
 export async function seat() {
-  const [spots, picture] = await Promise.all([fetch('assets/relief.bin?v=4').then(r => r.arrayBuffer()), new THREE.TextureLoader().loadAsync('assets/sidney-green.jpg')]);
+  const [spots, picture] = await Promise.all([fetch('assets/relief.bin?v=7').then(r => r.arrayBuffer()), new THREE.TextureLoader().loadAsync('assets/sidney-green.jpg')]);
   const form = new THREE.PlaneGeometry(1, 1, NX, NY); form.setAttribute('position', new THREE.BufferAttribute(new Float32Array(spots), 3)); form.computeVertexNormals();
   const bust = new THREE.Mesh(form, material); bust.renderOrder = 2; bust.frustumCulled = false; sidney.add(bust);
   still = picture; still.colorSpace = THREE.NoColorSpace; still.anisotropy = 4; material.uniforms.map.value = material.uniforms.still.value = still;
