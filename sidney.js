@@ -1,7 +1,7 @@
 // Sidney's head and shirt front: his picture laid over a sculpted relief, so his nose, beard and collar have real
 // depth. The picture is his portrait or a live video of him, which is lined up with the portrait first. His body, hands and chair are part of the room model.
 import * as THREE from 'three';
-import { fit } from './fit.js?v=5';
+import { fit } from './fit.js?v=6';
 export const sidney = new THREE.Group();
 const CHAIR = [.62, .012, -1.0], TURN = -Math.atan2(.62, 1.55), NX = 108, NY = 144;      // same numbers as build/room.py and build/figure.py
 sidney.position.set(...CHAIR); sidney.rotation.y = TURN;
@@ -36,9 +36,11 @@ export async function seat() {
   const bust = new THREE.Mesh(form, material); bust.renderOrder = 2; bust.frustumCulled = false; sidney.add(bust);
   still = picture; still.colorSpace = THREE.NoColorSpace; still.anisotropy = 4; material.uniforms.map.value = material.uniforms.still.value = still;
 }
-// Puts the live video on him. Returns how well its face matched the portrait: 1 is the same face, under .6 is not him.
-export function showVideo(video) {
-  const u = material.uniforms, f = fit(still.image, video); moving?.dispose(); moving = new THREE.VideoTexture(video); moving.colorSpace = THREE.NoColorSpace;
+// Puts the live video on him once his face is recognised in it. A call can open with blank pictures (often plain
+// green ones), so until then he keeps his portrait. Returns how alike the faces are: 1 is the same, under .6 is not him.
+export function showVideo(video, anyFace = false) {
+  const f = fit(still.image, video), u = material.uniforms; if (f.alike < .6 && !anyFace) return f;
+  if (!moving) { moving = new THREE.VideoTexture(video); moving.colorSpace = THREE.NoColorSpace; }
   u.place.value.set(f.x, f.y, f.w, f.h); u.keyed.value = f.green ? 1 : 0; u.map.value = moving; return f;
 }
 export function showStill() { const u = material.uniforms; moving?.dispose(); moving = null; u.map.value = still; u.place.value.set(0, 0, 1, 1); u.keyed.value = 1; }
