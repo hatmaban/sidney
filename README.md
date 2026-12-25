@@ -4,14 +4,15 @@ A small Washington, D.C. parlor of the 1890s for the Quest 2, with Sidney Morris
 
 You sit in a chair facing him, whether you are really sitting or standing. Hold the Meta button to recenter.
 
-Sidney's face is a still picture for now, laid over a sculpted relief so that it has real depth. **Test live video** on the card sends his portrait through a practice video call inside the page, to show that the headset can receive and draw live video. **Test microphone** records four seconds and plays them back. Nothing is sent anywhere.
+Sidney's face is a still picture, laid over a sculpted relief so that it has real depth, until you press **Talk with Sidney** on the card. That starts a live conversation: your voice goes to [Anam](https://anam.ai), which returns Sidney's voice and live video, and the video is lined up with the same relief. Visits are limited by the Anam plan. This Sidney is an AI character. **Test microphone** records four seconds and plays them back without sending anything.
 
 ## Files
 
-- `index.html`, `main.js`: the visit, the card and the two tests
+- `index.html`, `main.js`: the visit, the card and the conversation
 - `room.js`: loads the room, its lights, the fire and the mirror
 - `sidney.js`: his head, made from the picture and `assets/relief.bin`, with the green background removed
-- `live.js`: the microphone and the video call. This is the file to change when a video service is chosen.
+- `live.js`: the microphone and the call to Anam. No secret key is needed: Anam only accepts calls from the web addresses allowed on the persona's Website widget page.
+- `fit.js`: finds his face in the live video so it lands on the relief
 - `assets/`: the finished room (`parlor.glb`), its light (`light.jpg`, `light.json`), the portrait on green and its relief
 - `build/`: the scripts that made the assets
 

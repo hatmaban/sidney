@@ -1,8 +1,9 @@
-// The visit: you sit across from Sidney. This file handles entering, looking, the card and the two tests.
+// The visit: you sit across from Sidney. This file handles entering, looking, the card and the conversation.
+// The ?v= numbers make browsers fetch every changed file together. Raise them all when any script changes.
 import * as THREE from 'three';
-import { build, update as roomUpdate, flicker, gaslight, firePlace } from './room.js';
-import { sidney, seat, showVideo, showStill, update as sidneyUpdate } from './sidney.js';
-import { openMic, hasMic, loudness, recordAndPlay, connect } from './live.js';
+import { build, update as roomUpdate, flicker, gaslight, firePlace } from './room.js?v=5';
+import { sidney, seat, showVideo, showStill, update as sidneyUpdate } from './sidney.js?v=5';
+import { openMic, hasMic, loudness, recordAndPlay, talk } from './live.js?v=5';
 const $ = id => document.getElementById(id), say = t => { $('state').textContent = t; };
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -21,15 +22,15 @@ const card = new THREE.Group(); card.position.set(-.92, -.14, -.52); card.rotati
 const CW = 900, CH = 760, sheet = document.createElement('canvas'); sheet.width = CW; sheet.height = CH;
 const g = sheet.getContext('2d'), face = new THREE.CanvasTexture(sheet); face.colorSpace = THREE.SRGBColorSpace; face.anisotropy = 4;
 const plate = new THREE.Mesh(new THREE.PlaneGeometry(.54, .54 * CH / CW), new THREE.MeshBasicMaterial({ map: face, toneMapped: false, color: 0xe8e0d4 })); plate.renderOrder = 6; card.add(plate);
-const BUTTONS = [['mic', 40, 40], ['video', 460, 40], ['gas', 40, 175], ['hide', 460, 175]].map(([id, x, y]) => ({ id, x, y, w: 400, h: 115 }));
-let hover = null, busy = {}, call = null, lines = ['Point at a button and pull the trigger.', 'A or X hides this card and brings it back.'];
-const label = { mic: () => busy.mic ? 'Listening…' : 'Test microphone', video: () => busy.video ? 'Connecting…' : call ? 'Stop live video' : 'Test live video', gas: () => gaslight.bright ? 'Turn the gas low' : 'Turn the gas up', hide: () => 'Hide this card' };
+const BUTTONS = [['talk', 40, 40], ['mic', 460, 40], ['gas', 40, 175], ['hide', 460, 175]].map(([id, x, y]) => ({ id, x, y, w: 400, h: 115 }));
+let hover = null, busy = {}, call = null, note = '', lines = ['Point at a button and pull the trigger. A or X hides this card and brings it back.', 'Sidney is an AI character. His picture, voice and answers are made by a computer.'];
+const label = { mic: () => busy.mic ? 'Listening…' : 'Test microphone', talk: () => busy.talk ? 'Connecting…' : call ? 'End the visit' : 'Talk with Sidney', gas: () => gaslight.bright ? 'Turn the gas low' : 'Turn the gas up', hide: () => 'Hide this card' };
 function drawCard(level = 0) {
   g.fillStyle = '#f3e9d2'; g.fillRect(0, 0, CW, CH); g.strokeStyle = '#a58a55'; g.lineWidth = 6; g.strokeRect(14, 14, CW - 28, CH - 28);
   g.textBaseline = 'middle'; g.textAlign = 'center'; g.font = '42px Georgia, serif';
   for (const b of BUTTONS) { g.fillStyle = hover === b.id ? '#7a2c28' : '#4b1a1a'; g.beginPath(); g.roundRect(b.x, b.y, b.w, b.h, 12); g.fill(); g.fillStyle = '#fff'; g.fillText(label[b.id](), b.x + b.w / 2, b.y + b.h / 2 + 2); }
   g.textAlign = 'left'; g.fillStyle = '#2a2118'; g.font = '36px Georgia, serif'; let y = 350;
-  for (const line of lines) { let row = ''; for (const word of line.split(' ')) { if (row && g.measureText(row + ' ' + word).width > CW - 100) { g.fillText(row, 50, y); y += 46; row = word; } else row = row ? row + ' ' + word : word; } g.fillText(row, 50, y); y += 56; }
+  for (const line of call && note ? [...lines, note] : lines) { let row = ''; for (const word of line.split(' ')) { if (row && g.measureText(row + ' ' + word).width > CW - 100) { g.fillText(row, 50, y); y += 46; row = word; } else row = row ? row + ' ' + word : word; } g.fillText(row, 50, y); y += 56; }
   if (level) { g.fillStyle = '#d9c8a0'; g.fillRect(50, CH - 80, CW - 100, 30); g.fillStyle = '#5f6a45'; g.fillRect(50, CH - 80, (CW - 100) * Math.min(1, level * 9), 30); }
   face.needsUpdate = true;
 }
@@ -39,7 +40,7 @@ let audio = null; const context = () => { audio ??= new AudioContext(); if (audi
 let speed = 0;                                            // pictures per second, averaged
 const press = {
   async mic() {
-    if (busy.mic) return; busy.mic = true; lines = ['Say something. I will play it back in four seconds.']; drawCard();
+    if (busy.mic || busy.talk || call) return; busy.mic = true; lines = ['Say something. I will play it back in four seconds.']; drawCard();
     const show = setInterval(() => drawCard(loudness() + .001), 80);
     try {
       await openMic(context());
@@ -48,20 +49,23 @@ const press = {
     } catch (e) { lines = e.name === 'NotAllowedError' ? ['The microphone is blocked.', 'Leave VR, press "Allow microphone" on the page, then come back.'] : ['The microphone test failed: ' + e.message]; }
     clearInterval(show); busy.mic = false; drawCard();
   },
-  async video() {
-    if (busy.video) return;
-    if (call) { call.stop(); call = null; showStill(); lines = ['Live video stopped.']; return drawCard(); }
-    busy.video = true; lines = ['Starting a practice video call…']; drawCard();
-    try { call = await connect(); showVideo(call.video); lines = ['Video is arriving. Measuring…']; } catch (e) { lines = ['Live video failed: ' + e.message]; }
-    busy.video = false; drawCard();
+  async talk() {
+    if (busy.talk || busy.mic) return; if (call) return call.stop('you');
+    busy.talk = true; lines = ['Asking Sidney to join you…']; drawCard();
+    try {
+      const inVR = renderer.xr.isPresenting; await openMic(context());
+      call = await talk(why => { call = null; showStill(); if (!busy.talk) { lines = why === 'you' || why === 'left' ? ['The visit is over.'] : ['The visit has ended. On the free Anam plan, each one stops after three minutes.', `Reason given: ${why}`]; drawCard(); } });
+      if (inVR && !renderer.xr.isPresenting) throw new Error('You left before he arrived.');
+      const face = showVideo(call.video); lines = ['Sidney can hear you. Just speak.']; if (face.alike < .6) lines.push('This video does not look like his portrait, so it may not sit well on him.'); if (!face.green) lines.push('The video has no green background, so his edges may look rough.');
+    } catch (e) { call?.stop('failed'); lines = e.name === 'NotAllowedError' ? ['The microphone is blocked.', 'Leave VR, press "Allow microphone" on the page, then come back.'] : ['Sidney could not join you. ' + e.message]; }
+    busy.talk = false; drawCard();
   },
   gas() { gaslight.toggle(); drawCard(); },
   hide() { card.visible = false; }
 };
-setInterval(async () => {
-  if (!call) return; const s = await call.stats(); if (!call || busy.mic) return;
-  lines = [`Live video: ${s.width} × ${s.height}, ${Math.round(s.fps)} pictures a second.`, `The room: ${Math.round(speed)} pictures a second.`, 'The seconds should count up smoothly above him.']; drawCard();
-}, 1500);
+setInterval(() => { if (!call || busy.talk) return; note = `Video ${call.video.videoWidth} × ${call.video.videoHeight}, ${Math.round(call.rate())} a second. Room ${Math.round(speed)} a second.`; drawCard(); }, 2000);
+// Leaving ends the visit, so no minutes are used on an empty chair
+addEventListener('pagehide', () => call?.stop('left')); renderer.xr.addEventListener('sessionend', () => call?.stop('left'));
 
 // ---- Pointing, with controllers, hands or a mouse ----
 const ray = new THREE.Raycaster(), turn = new THREE.Matrix4();
@@ -106,7 +110,7 @@ function sounds() {
 
 // ---- Coming in ----
 $('mic').onclick = async () => { try { await openMic(context()); $('mic').textContent = 'Microphone ready'; $('mic').disabled = true; } catch (e) { say('The microphone was not allowed. You can still look around.'); } };
-$('flat').onclick = () => { $('door').remove(); sounds(); lines = ['Drag to look around.', 'Press H to hide this card and bring it back.']; drawCard(); };
+$('flat').onclick = () => { $('door').remove(); sounds(); lines = ['Drag to look around. Press H to hide this card and bring it back.', 'Sidney is an AI character. His picture, voice and answers are made by a computer.']; drawCard(); };
 $('vr').onclick = async () => {
   try {
     context(); const session = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['hand-tracking'] });
@@ -124,6 +128,6 @@ try {
   await seat(); card.visible = false; await build(renderer, scene, p => say(`Lighting the lamps… ${Math.round(p * 100)}%`)); card.visible = true;
   renderer.setAnimationLoop(frame);
   const vr = await navigator.xr?.isSessionSupported('immersive-vr').catch(() => false);
-  $('vr').disabled = !vr; say(vr ? 'Allow the microphone first, so the test inside can use it.' : 'Open this page in the browser on your Quest to step inside.');
+  $('vr').disabled = !vr; say(vr ? 'Allow the microphone first, so Sidney can hear you.' : 'Open this page in the browser on your Quest to step inside.');
 } catch (e) { console.error(e); say('The room did not load: ' + e.message); }
 globalThis.parlor = { renderer, scene, camera, visitor, card, frame, press, get lines() { return lines; }, look: (y, p) => { yaw = y; pitch = p; } };
