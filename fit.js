@@ -4,7 +4,7 @@ const isGreen = (d, i) => d[i + 1] > 90 && d[i + 1] - Math.max(d[i], d[i + 2]) >
 const grey = d => { const out = new Float32Array(d.length / 4); for (let i = 0; i < out.length; i++) out[i] = .3 * d[i * 4] + .59 * d[i * 4 + 1] + .11 * d[i * 4 + 2]; return out; };
 
 // Returns where the whole portrait sits in the video (x, y, w, h, as fractions from the top left), how alike the two
-// faces are (1 is the same) and whether the video has the green background.
+// faces are (1 is the same) and how strong its green background is (0 for none).
 // view is a small canvas holding one picture from the video.
 export function fit(portrait, view) {
   const PW = 60, PH = 80, pd = shrink(portrait, PW, PH), pg = grey(pd), points = [];
@@ -24,7 +24,7 @@ export function fit(portrait, view) {
     for (const [dk, dx, dy] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) { const t = { k: best.k * (1 + dk * step), x: best.x + dx * step, y: best.y + dy * step }; t.s = score(v, points, t.k, t.x, t.y); if (t.s > best.s) { best = t; moved = true; } }
     if (!moved) step /= 2;
   }
-  let green = 0; for (let x = 0; x < v.w; x++) if (isGreen(v.d, (4 * v.w + x) * 4)) green++;
+  let count = 0, sum = 0; for (let x = 0; x < v.w; x++) { const i = (4 * v.w + x) * 4; if (isGreen(v.d, i)) { count++; sum += v.d[i + 1] - Math.max(v.d[i], v.d[i + 2]); } }
   if (best.s < .6) best = { ...best, k: 1.2, x: .5, y: .4 };              // somebody else's face: a sensible guess
-  const h = best.k, w = h * shape * VH / VW; return { x: best.x - .45 * w, y: best.y - .32 * h, w, h, alike: best.s, green: green > v.w * .5 };
+  const h = best.k, w = h * shape * VH / VW; return { x: best.x - .45 * w, y: best.y - .32 * h, w, h, alike: best.s, green: count > v.w * .5 ? sum / count / 255 : 0 };
 }
