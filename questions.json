@@ -13,13 +13,11 @@
    "Tell me about Hindman's dog.",
    "Tell me about your father's wooden horn.",
    "What was your father's Fort Sumter?",
-   "Who was Willie Ferree?",
-   "Which old friends did you meet in prison?",
-   "What had become of your old schoolhouse?"
+   "Who was Willie Ferree?"
   ]
  },
  {
-  "title": "Joining up",
+  "title": "Joining up and beliefs",
   "questions": [
    "Why did you go to war?",
    "Were you afraid when you enlisted?",
@@ -27,7 +25,21 @@
    "What happened to your pies on the train?",
    "Was the cookhouse really haunted?",
    "What caused the war?",
-   "Were you ever sorry you enlisted?"
+   "Were you ever sorry you enlisted?",
+   "What do you think about women's rights?",
+   "What did you think of Confederate soldiers?",
+   "What does the flag mean to you?",
+   "What did you think of Emancipation?"
+  ]
+ },
+ {
+  "title": "Washington",
+  "questions": [
+   "Did you ever see Abraham Lincoln?",
+   "Did you climb the Capitol dome?",
+   "Tell me about the midnight march.",
+   "How did you arrest the saloonkeeper?",
+   "What went wrong at Jim Gargan's funeral?"
   ]
  },
  {
@@ -38,56 +50,42 @@
    "Tell me about the buglers' duel.",
    "What did you think of the sutler?",
    "Who shot the company dog?",
-   "What happened to Evans and the coffin?",
    "How did you dig a well in one day?",
-   "Tell me about Croy and the turkeys.",
    "Why did you leave the butter alone?",
    "What does private entertainment mean?",
    "What do you think about by the fire?",
    "What jokes did you play on sleeping men?",
    "Why couldn't you kill the sheep?",
    "Did you really eat a raccoon?",
-   "Tell me about Old Blue's wedding.",
    "Who was the stranger in the church?",
-   "How did Old Blue get his dinner?",
-   "How did Evans charm the ladies?",
-   "Who pulled the wrong tooth?",
    "How did you spend Christmas in 1862?",
    "What did you think of Captain Cram?",
-   "Why did Schumacher throw his crutches?",
-   "Tell me about Draker's duel.",
    "How did you keep warm in winter?",
    "What were mornings like in the great camp?",
-   "Who was Charles Centre?",
    "How did you land in the guardhouse?",
-   "Who was Grandmother Blake?",
    "Did you ever fall asleep on guard?",
    "What did you dream about on guard?",
    "How did you get out of the guardhouse?",
-   "What was the price of a man?",
-   "What happened to your last cup of coffee?",
-   "How did you sleep in four inches of water?",
-   "Who was Old Nosebag?",
-   "What did you write in the girl's copy-book?",
-   "How did prisoners hide their flour?",
-   "How did Donaldson bring you a letter?",
-   "What was Belle Isle like?",
-   "Why did you read a cookbook in prison?",
-   "How did you hide your money with mud?",
-   "How did you share out the food?",
-   "What was chuck-luck?",
-   "Who was hiding under the gambling box?",
-   "Tell me about the toad in your tent.",
-   "How did you fight the lice?",
-   "What did you dream about in prison?",
-   "How did you get newspapers in prison?",
-   "Could you still laugh on Belle Isle?",
-   "What did the ham and eggs do to you?",
-   "What does fresh fish mean?",
-   "Tell me about the squirt-gun.",
-   "Why did McGrath pray all night?",
-   "What became of Gavitt?",
-   "Who was pretending to be you?"
+   "What was the price of a man?"
+  ]
+ },
+ {
+  "title": "Friends and characters",
+  "questions": [
+   "What happened to Evans and the coffin?",
+   "Tell me about Croy and the turkeys.",
+   "Tell me about Old Blue's wedding.",
+   "How did Old Blue get his dinner?",
+   "How did Evans charm the ladies?",
+   "Who pulled the wrong tooth?",
+   "Why did Schumacher throw his crutches?",
+   "Tell me about Draker's duel.",
+   "Who was Charles Centre?",
+   "Who was Grandmother Blake?",
+   "How did Schumacher lose his jacket?",
+   "What happened to Boynton?",
+   "Was Schilling really shot?",
+   "Who was Old Nosebag?"
   ]
  },
  {
@@ -107,21 +105,11 @@
    "Did Bucephalus pretend to be shot?",
    "Did you really ride underneath a horse?",
    "What do we owe to horses?",
+   "Why was the Army like a fine horse?",
    "Who was Jim Crackcorn?",
    "Who gave you the iron-gray horse?",
    "What happened with the black stallion?",
    "How did you lose the iron-gray?"
-  ]
- },
- {
-  "title": "Washington",
-  "questions": [
-   "Did you ever see Abraham Lincoln?",
-   "Did you climb the Capitol dome?",
-   "What do you think about women's rights?",
-   "Tell me about the midnight march.",
-   "How did you arrest the saloonkeeper?",
-   "What went wrong at Jim Gargan's funeral?"
   ]
  },
  {
@@ -150,28 +138,7 @@
    "What was the treaty at the river?",
    "Who were the old maids with garlic milk?",
    "Who was Uncle Americus?",
-   "Who was the boy with the sword?",
-   "Did you ever see Mosby?",
-   "Why did you take roses to Arlington?",
-   "Who was hiding in the spring-house?",
-   "Who did you hear singing on the mountain?",
-   "What did General Lee look like?",
-   "What happened when the band played Dixie?",
-   "What did the little boy in Hagerstown say?",
-   "Who was the boy on the gatepost?",
-   "Tell me about the crock of lard.",
-   "Tell me about the snake at Strasburg.",
-   "Who kissed the prisoner at Strasburg?",
-   "What did you do when the guard fell asleep?",
-   "How did Croy pay for the pies?",
-   "What did you read in the Richmond paper?",
-   "What day did you leave Belle Isle?",
-   "What was your first meal after prison?",
-   "What went wrong with the soap?",
-   "Why were you ashamed in Annapolis?",
-   "What was thumping under the church floor?",
-   "What was your strange dream about?",
-   "Did they know you when you got home?"
+   "Who was the boy with the sword?"
   ]
  },
  {
@@ -184,18 +151,12 @@
    "What did you think of General McClellan?",
    "Tell me about your prisoners at Malvern Hill.",
    "What happened when they shelled your camp at night?",
-   "How did Schumacher lose his jacket?",
    "What did you promise if you were spared?",
-   "What happened to Boynton?",
    "Did you ever go back to a battlefield?",
    "Were you at Antietam?",
-   "What did you think of Confederate soldiers?",
    "Why didn't you fire at the white flag?",
    "Did you ever share a cornfield with the enemy?",
-   "What does the flag mean to you?",
-   "Was Schilling really shot?",
    "What were those fence posts in the snow?",
-   "Why was the Army like a fine horse?",
    "When did you begin to hope you'd live?",
    "What did you see at Fredericksburg?",
    "What was the bravest thing you saw?",
@@ -203,16 +164,27 @@
    "Who were the women at the window?",
    "What were the drummer boys singing?",
    "Who hid behind the trees?",
-   "Was a sabre any use?",
-   "What did you think of Emancipation?",
+   "Was a sabre any use?"
+  ]
+ },
+ {
+  "title": "To Gettysburg, 1863",
+  "questions": [
+   "What went wrong at Chancellorsville?",
    "What was the great cavalry fight like?",
    "When were you alone before the enemy?",
    "What happened to crazy Miller?",
-   "What went wrong at Chancellorsville?",
    "How did you escape at Brandy Station?",
+   "Why did you take roses to Arlington?",
+   "Did you ever see Mosby?",
+   "How did you sleep in four inches of water?",
+   "What happened to your last cup of coffee?",
    "Did you mean to be a hero?",
    "Why did you stand still at Upperville?",
    "Who was the smiling Confederate?",
+   "Who was hiding in the spring-house?",
+   "Who did you hear singing on the mountain?",
+   "What did you write in the girl's copy-book?",
    "How were you captured at Fairfield?",
    "Were you at Gettysburg?",
    "What was it like behind the apple tree?",
@@ -221,7 +193,57 @@
    "Was the farmer at Fairfield a spy?",
    "How did Lieutenant Balder die?",
    "What became of young Evans?",
-   "What do you think about Gettysburg?",
+   "What do you think about Gettysburg?"
+  ]
+ },
+ {
+  "title": "Prisoner of war",
+  "questions": [
+   "What did General Lee look like?",
+   "What happened when the band played Dixie?",
+   "What did the little boy in Hagerstown say?",
+   "Who was the boy on the gatepost?",
+   "Tell me about the crock of lard.",
+   "How did prisoners hide their flour?",
+   "How did Donaldson bring you a letter?",
+   "Tell me about the snake at Strasburg.",
+   "Who kissed the prisoner at Strasburg?",
+   "What did you do when the guard fell asleep?",
+   "How did Croy pay for the pies?",
+   "What did you read in the Richmond paper?",
+   "What was Belle Isle like?",
+   "Why did you read a cookbook in prison?",
+   "How did you hide your money with mud?",
+   "How did you share out the food?",
+   "What was chuck-luck?",
+   "Who was hiding under the gambling box?",
+   "Tell me about the toad in your tent.",
+   "How did you fight the lice?",
+   "What did you dream about in prison?",
+   "How did you get newspapers in prison?",
+   "Could you still laugh on Belle Isle?",
+   "Which old friends did you meet in prison?"
+  ]
+ },
+ {
+  "title": "Coming home",
+  "questions": [
+   "What day did you leave Belle Isle?",
+   "What was your first meal after prison?",
+   "What went wrong with the soap?",
+   "Why were you ashamed in Annapolis?",
+   "What did the ham and eggs do to you?",
+   "What did your father do when he heard you lived?",
+   "What was thumping under the church floor?",
+   "What was your strange dream about?",
+   "Did they know you when you got home?",
+   "What did your father say when you came home?",
+   "What had become of your old schoolhouse?",
+   "Who was pretending to be you?",
+   "What does fresh fish mean?",
+   "Tell me about the squirt-gun.",
+   "Why did McGrath pray all night?",
+   "What became of Gavitt?",
    "What was left of your regiment at the end?",
    "How did your war end?",
    "Why did you call it A Very Common Soldier?"
@@ -243,11 +265,9 @@
    "What were your plans for after the war?",
    "Did Charlton marry the farmer's daughter?",
    "Did your father know you were a prisoner?",
-   "What did your father say when you came home?",
    "Who was Miss Wahl?",
    "What was your father's name?",
-   "Did your father ever live with you?",
-   "What did your father do when he heard you lived?"
+   "Did your father ever live with you?"
   ]
  }
 ]
