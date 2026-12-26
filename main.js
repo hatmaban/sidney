@@ -1,9 +1,9 @@
 // The visit: you sit across from Sidney. This file handles entering, looking, the card and the conversation.
 // The ?v= numbers make browsers fetch every changed file together. Raise them all when any script changes.
 import * as THREE from 'three';
-import { build, update as roomUpdate, flicker, gaslight, firePlace } from './room.js?v=11';
-import { sidney, seat, showVideo, showStill, update as sidneyUpdate } from './sidney.js?v=11';
-import { openMic, hasMic, loudness, recordAndPlay, talk } from './live.js?v=11';
+import { build, update as roomUpdate, flicker, gaslight, firePlace } from './room.js?v=12';
+import { sidney, seat, showVideo, showStill, update as sidneyUpdate } from './sidney.js?v=12';
+import { openMic, hasMic, loudness, recordAndPlay, talk } from './live.js?v=12';
 const $ = id => document.getElementById(id), say = t => { $('state').textContent = t; };
 
 // Which parlor this is, and a check for a newer one. Headset browsers hold on to old pages, so ask the site directly.
@@ -29,15 +29,26 @@ const card = new THREE.Group(); card.position.set(-.92, -.14, -.52); card.rotati
 const CW = 900, CH = 880, sheet = document.createElement('canvas'); sheet.width = CW; sheet.height = CH;
 const g = sheet.getContext('2d'), face = new THREE.CanvasTexture(sheet); face.colorSpace = THREE.SRGBColorSpace; face.anisotropy = 4;
 const plate = new THREE.Mesh(new THREE.PlaneGeometry(.54, .54 * CH / CW), new THREE.MeshBasicMaterial({ map: face, toneMapped: false, color: 0xe8e0d4 })); plate.renderOrder = 6; card.add(plate);
-const BUTTONS = [['talk', 40, 40], ['mic', 460, 40], ['gas', 40, 175], ['hide', 460, 175], ['leave', 40, 310, 820]].map(([id, x, y, w = 400]) => ({ id, x, y, w, h: 115 }));
+const MENU = [['talk', 40, 40], ['ask', 460, 40], ['mic', 40, 175], ['gas', 460, 175], ['hide', 40, 310], ['leave', 460, 310]].map(([id, x, y]) => ({ id, x, y, w: 400, h: 115 }));
+// "Things to ask": a second page of the card, from questions.json. Six questions show at a time.
+const ROWS = 6, asked = new Set(); let pages = [], leaf = 0, asking = false;
+const pagesFrom = list => list.flatMap(({ title, questions }) => Array.from({ length: Math.ceil(questions.length / ROWS) }, (_, n) => ({ title: questions.length > ROWS ? `${title} ${n + 1}` : title, questions: questions.slice(n * ROWS, (n + 1) * ROWS) })));
+const buttons = () => !asking ? MENU : [{ id: 'previous', x: 40, y: 40, w: 110, h: 90 }, { id: 'next', x: 750, y: 40, w: 110, h: 90 }, ...(pages[leaf]?.questions ?? []).map((text, n) => ({ id: 'question' + n, text, x: 40, y: 150 + n * 94, w: 820, h: 84 })), { id: 'talk', x: 40, y: 722, w: 400, h: 86 }, { id: 'back', x: 460, y: 722, w: 400, h: 86 }];
 let hover = null, busy = {}, call = null, note = '', placed = '', lines = ['Point at a button and pull the trigger. A or X hides this card. Hold B or Y to leave.', 'Sidney is an AI character. His picture, voice and answers are made by a computer.'];
-const label = { mic: () => busy.mic ? 'Listening…' : 'Test microphone', talk: () => busy.talk ? 'Connecting…' : call ? 'End the visit' : 'Talk with Sidney', gas: () => gaslight.bright ? 'Turn the gas low' : 'Turn the gas up', hide: () => 'Hide this card', leave: () => 'Leave the parlor' };
+const label = { mic: () => busy.mic ? 'Listening…' : 'Test microphone', talk: () => busy.talk ? 'Connecting…' : call ? 'End the visit' : 'Talk with Sidney', gas: () => gaslight.bright ? 'Turn the gas low' : 'Turn the gas up', hide: () => 'Hide this card', leave: () => 'Leave the parlor', ask: () => 'Things to ask', back: () => 'Back', previous: () => '‹', next: () => '›' };
 function drawCard(level = 0) {
   g.fillStyle = '#f3e9d2'; g.fillRect(0, 0, CW, CH); g.strokeStyle = '#a58a55'; g.lineWidth = 6; g.strokeRect(14, 14, CW - 28, CH - 28);
   g.textBaseline = 'middle'; g.textAlign = 'center'; g.font = '42px Georgia, serif';
-  for (const b of BUTTONS) { g.fillStyle = hover === b.id ? '#7a2c28' : '#4b1a1a'; g.beginPath(); g.roundRect(b.x, b.y, b.w, b.h, 12); g.fill(); g.fillStyle = '#fff'; g.fillText(label[b.id](), b.x + b.w / 2, b.y + b.h / 2 + 2); }
+  for (const b of buttons()) {
+    const paper = b.text !== undefined, on = hover === b.id; g.fillStyle = paper ? on ? '#cdb888' : '#e6d6b1' : on ? '#7a2c28' : '#4b1a1a'; g.beginPath(); g.roundRect(b.x, b.y, b.w, b.h, 12); g.fill();
+    if (!paper) { g.fillStyle = '#fff'; g.fillText(label[b.id](), b.x + b.w / 2, b.y + b.h / 2 + 2); continue; }
+    let size = 38; do g.font = `${--size}px Georgia, serif`; while (size > 22 && g.measureText(b.text).width > b.w - 90);
+    g.textAlign = 'left'; g.fillStyle = asked.has(b.text) ? '#8a7a60' : '#2a2118'; g.fillText(b.text, b.x + 24, b.y + b.h / 2 + 2); if (asked.has(b.text)) g.fillText('✓', b.x + b.w - 44, b.y + b.h / 2 + 2); g.textAlign = 'center'; g.font = '42px Georgia, serif';
+  }
+  if (asking) { g.fillStyle = '#4b1a1a'; g.fillText(pages[leaf]?.title ?? '', CW / 2, 88); g.textAlign = 'left'; g.fillStyle = '#2a2118'; g.font = '26px Georgia, serif'; g.fillText(call ? 'Say one aloud, or point at it and pull the trigger.' : 'Press Talk with Sidney first, then ask away.', 50, CH - 40); }
+  else {
   g.textAlign = 'left'; g.fillStyle = '#2a2118'; g.font = '36px Georgia, serif'; let y = 485;
-  for (const line of call && note ? [...lines, note] : lines) { let row = ''; for (const word of line.split(' ')) { if (row && g.measureText(row + ' ' + word).width > CW - 100) { g.fillText(row, 50, y); y += 46; row = word; } else row = row ? row + ' ' + word : word; } g.fillText(row, 50, y); y += 56; }
+  for (const line of call && note ? [...lines, note] : lines) { let row = ''; for (const word of line.split(' ')) { if (row && g.measureText(row + ' ' + word).width > CW - 100) { g.fillText(row, 50, y); y += 46; row = word; } else row = row ? row + ' ' + word : word; } g.fillText(row, 50, y); y += 56; } }
   g.textAlign = 'right'; g.font = '26px Georgia, serif'; g.fillStyle = '#665741'; g.fillText(`Version ${VERSION}`, CW - 40, CH - 40);
   if (level) { g.fillStyle = '#d9c8a0'; g.fillRect(50, CH - 100, CW - 100, 30); g.fillStyle = '#5f6a45'; g.fillRect(50, CH - 100, (CW - 100) * Math.min(1, level * 9), 30); }
   face.needsUpdate = true;
@@ -68,13 +79,21 @@ const press = {
       while (call && !(placed = showVideo(renderer, call.video, performance.now() - since > 4000))) await pause(120);
       if (!call) throw new Error('The visit ended before his picture arrived.');
       lines = ['Sidney can hear you. Just speak.'];
-    } catch (e) { call?.stop('failed'); lines = e.name === 'NotAllowedError' ? ['The microphone is blocked.', 'Leave VR, press "Allow microphone" on the page, then come back.'] : ['Sidney could not join you. ' + e.message]; }
+    } catch (e) { call?.stop('failed'); lines = e.name === 'NotAllowedError' ? ['The microphone is blocked.', 'Leave VR, press "Allow microphone" on the page, then come back.'] : ['Sidney could not join you. ' + e.message]; asking = false; }
     busy.talk = false; drawCard();
   },
   gas() { gaslight.toggle(); drawCard(); },
   hide() { card.visible = false; },
+  ask() { asking = true; hover = null; drawCard(); }, back() { asking = false; hover = null; drawCard(); },
+  previous() { leaf = (leaf + pages.length - 1) % pages.length; drawCard(); }, next() { leaf = (leaf + 1) % pages.length; drawCard(); },
   leave() { call?.stop('left'); const session = renderer.xr.getSession(); if (session) session.end(); else outside(); }
 };
+function choose(id) {
+  if (!id) return; if (!id.startsWith('question')) return press[id]();
+  const text = pages[leaf].questions[Number(id.slice(8))]; if (!call || busy.talk) return;
+  try { call.ask(text); asked.add(text); } catch (e) { console.warn(e); } drawCard();
+}
+fetch('questions.json', { cache: 'no-cache' }).then(r => r.json()).then(list => { pages = pagesFrom(list); drawCard(); }).catch(e => console.warn('No questions', e));
 setInterval(async () => {
   if (!call || busy.talk) return; const v = call.video, s = await call.stats().catch(() => null); if (!call) return;
   note = `Video ${v.videoWidth} × ${v.videoHeight}` + (s ? `, ${s.fps} a second, ${s.lost} lost.` : '.') + ` Room ${Math.round(speed)} a second. ${placed}.`; drawCard();
@@ -90,12 +109,12 @@ addEventListener('pagehide', () => call?.stop('left')); renderer.xr.addEventList
 
 // ---- Pointing, with controllers, hands or a mouse ----
 const ray = new THREE.Raycaster(), turn = new THREE.Matrix4();
-function aim() { if (!card.visible) return null; const hit = ray.intersectObject(plate)[0]; if (!hit) return null; const x = hit.uv.x * CW, y = (1 - hit.uv.y) * CH; return { far: hit.distance, id: BUTTONS.find(b => x > b.x && x < b.x + b.w && y > b.y && y < b.y + b.h)?.id ?? null }; }
+function aim() { if (!card.visible) return null; const hit = ray.intersectObject(plate)[0]; if (!hit) return null; const x = hit.uv.x * CW, y = (1 - hit.uv.y) * CH; return { far: hit.distance, id: buttons().find(b => x > b.x && x < b.x + b.w && y > b.y && y < b.y + b.h)?.id ?? null }; }
 const pointers = [0, 1].map(i => {
   const c = renderer.xr.getController(i), beam = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 0, -1)]), new THREE.LineBasicMaterial({ color: 0xffe2b0, transparent: true, opacity: .55 }));
   beam.visible = false; c.add(beam); visitor.add(c); c.addEventListener('connected', e => { c.userData.source = e.data; }); c.addEventListener('disconnected', () => { c.userData.source = null; });
   const from = () => { turn.extractRotation(c.matrixWorld); ray.ray.origin.setFromMatrixPosition(c.matrixWorld); ray.ray.direction.set(0, 0, -1).applyMatrix4(turn); return aim(); };
-  c.addEventListener('selectstart', () => { context(); const id = from()?.id; if (id) press[id](); }); return { c, beam, from };
+  c.addEventListener('selectstart', () => { context(); const id = from()?.id; choose(id); }); return { c, beam, from };
 });
 let yaw = 0, pitch = -.04, drag = null; const mouse = new THREE.Vector2();
 const under = e => { mouse.set(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2); ray.setFromCamera(mouse, camera); return aim()?.id ?? null; };
@@ -104,7 +123,7 @@ addEventListener('pointermove', e => {
   if (drag) { const dx = e.clientX - drag.x, dy = e.clientY - drag.y; yaw += dx * .004; pitch = THREE.MathUtils.clamp(pitch + dy * .004, -1.3, 1.3); drag.far += Math.abs(dx) + Math.abs(dy); drag.x = e.clientX; drag.y = e.clientY; }
   else if (!renderer.xr.isPresenting) { const h = under(e); if (h !== hover) { hover = h; drawCard(); } renderer.domElement.style.cursor = h ? 'pointer' : 'grab'; }
 });
-addEventListener('pointerup', e => { if (drag && drag.far < 6) { const id = under(e); if (id) { context(); press[id](); } } drag = null; });
+addEventListener('pointerup', e => { if (drag && drag.far < 6) { const id = under(e); context(); choose(id); } drag = null; });
 addEventListener('keydown', e => { if (e.key.toLowerCase() === 'h') card.visible = !card.visible; });
 
 // ---- Looking, and the button that hides the card ----

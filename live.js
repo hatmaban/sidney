@@ -42,5 +42,5 @@ export async function talk(onEnd) {
   } catch (e) { stop('failed'); throw e; }
   // How the video is really arriving, from the connection itself
   const stats = async () => { let out = null; (await client.streamingClient?.peerConnection?.getStats?.())?.forEach(s => { if (s.type === 'inbound-rtp' && s.kind === 'video') out = { fps: Math.round(s.framesPerSecond ?? 0), lost: s.framesDropped ?? 0 }; }); return out; };
-  return { video, stop, stats };
+  return { video, stop, stats, ask: text => client.sendUserMessage(text) };
 }

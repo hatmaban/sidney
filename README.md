@@ -12,6 +12,7 @@ Sidney's face is a still picture, laid over a sculpted relief so that it has rea
 - `room.js`: loads the room, its lights, the fire and the mirror
 - `sidney.js`: his head, made from the picture and `assets/relief.bin`, with the green background removed
 - `live.js`: the microphone and the call to Anam. No secret key is needed: Anam only accepts calls from the web addresses allowed on the persona's Website widget page.
+- `questions.json`: the "Things to ask" page of the card, in sections. Add questions here; no other change is needed.
 - `fit.js`: finds his face in the live video so it lands on the relief
 - `assets/`: the finished room (`parlor.glb`), its light (`light.jpg`, `light.json`), the portrait on green and its relief
 - `build/`: the scripts that made the assets
