@@ -1,9 +1,9 @@
 // The visit: you sit across from Sidney. This file handles entering, looking, the card and the conversation.
 // The ?v= numbers make browsers fetch every changed file together. Raise them all when any script changes.
 import * as THREE from 'three';
-import { build, update as roomUpdate, flicker, gaslight, firePlace } from './room.js?v=12';
-import { sidney, seat, showVideo, showStill, update as sidneyUpdate } from './sidney.js?v=12';
-import { openMic, hasMic, loudness, recordAndPlay, talk } from './live.js?v=12';
+import { build, update as roomUpdate, flicker, gaslight, firePlace } from './room.js?v=13';
+import { sidney, seat, showVideo, showStill, update as sidneyUpdate } from './sidney.js?v=13';
+import { openMic, hasMic, loudness, recordAndPlay, talk } from './live.js?v=13';
 const $ = id => document.getElementById(id), say = t => { $('state').textContent = t; };
 
 // Which parlor this is, and a check for a newer one. Headset browsers hold on to old pages, so ask the site directly.
@@ -30,10 +30,13 @@ const CW = 900, CH = 880, sheet = document.createElement('canvas'); sheet.width 
 const g = sheet.getContext('2d'), face = new THREE.CanvasTexture(sheet); face.colorSpace = THREE.SRGBColorSpace; face.anisotropy = 4;
 const plate = new THREE.Mesh(new THREE.PlaneGeometry(.54, .54 * CH / CW), new THREE.MeshBasicMaterial({ map: face, toneMapped: false, color: 0xe8e0d4 })); plate.renderOrder = 6; card.add(plate);
 const MENU = [['talk', 40, 40], ['ask', 460, 40], ['mic', 40, 175], ['gas', 460, 175], ['hide', 40, 310], ['leave', 460, 310]].map(([id, x, y]) => ({ id, x, y, w: 400, h: 115 }));
-// "Things to ask": a second page of the card, from questions.json. Six questions show at a time.
-const ROWS = 6, asked = new Set(); let pages = [], leaf = 0, asking = false;
-const pagesFrom = list => list.flatMap(({ title, questions }) => Array.from({ length: Math.ceil(questions.length / ROWS) }, (_, n) => ({ title: questions.length > ROWS ? `${title} ${n + 1}` : title, questions: questions.slice(n * ROWS, (n + 1) * ROWS) })));
-const buttons = () => !asking ? MENU : [{ id: 'previous', x: 40, y: 40, w: 110, h: 90 }, { id: 'next', x: 750, y: 40, w: 110, h: 90 }, ...(pages[leaf]?.questions ?? []).map((text, n) => ({ id: 'question' + n, text, x: 40, y: 150 + n * 94, w: 820, h: 84 })), { id: 'talk', x: 40, y: 722, w: 400, h: 86 }, { id: 'back', x: 460, y: 722, w: 400, h: 86 }];
+// "Things to ask", from questions.json: first the sections, then the questions in one of them, six at a time.
+const ROWS = 6, asked = new Set(); let sections = [], section = null, leaf = 0, asking = false;
+const leaves = () => Math.ceil(section.questions.length / ROWS), shown = () => section.questions.slice(leaf * ROWS, (leaf + 1) * ROWS);
+const buttons = () => !asking ? MENU : [
+  ...(!section ? sections.map((s, n) => ({ id: 'section' + n, text: s.title, x: n % 2 ? 460 : 40, y: 150 + (n >> 1) * 94, w: 400, h: 84 }))
+    : [...(leaves() > 1 ? [{ id: 'previous', x: 40, y: 40, w: 110, h: 90 }, { id: 'next', x: 750, y: 40, w: 110, h: 90 }] : []), ...shown().map((text, n) => ({ id: 'question' + n, text, x: 40, y: 150 + n * 94, w: 820, h: 84 }))]),
+  { id: 'talk', x: 40, y: 722, w: 400, h: 86 }, { id: 'back', x: 460, y: 722, w: 400, h: 86 }];
 let hover = null, busy = {}, call = null, note = '', placed = '', lines = ['Point at a button and pull the trigger. A or X hides this card. Hold B or Y to leave.', 'Sidney is an AI character. His picture, voice and answers are made by a computer.'];
 const label = { mic: () => busy.mic ? 'Listening…' : 'Test microphone', talk: () => busy.talk ? 'Connecting…' : call ? 'End the visit' : 'Talk with Sidney', gas: () => gaslight.bright ? 'Turn the gas low' : 'Turn the gas up', hide: () => 'Hide this card', leave: () => 'Leave the parlor', ask: () => 'Things to ask', back: () => 'Back', previous: () => '‹', next: () => '›' };
 function drawCard(level = 0) {
@@ -45,7 +48,7 @@ function drawCard(level = 0) {
     let size = 38; do g.font = `${--size}px Georgia, serif`; while (size > 22 && g.measureText(b.text).width > b.w - 90);
     g.textAlign = 'left'; g.fillStyle = asked.has(b.text) ? '#8a7a60' : '#2a2118'; g.fillText(b.text, b.x + 24, b.y + b.h / 2 + 2); if (asked.has(b.text)) g.fillText('✓', b.x + b.w - 44, b.y + b.h / 2 + 2); g.textAlign = 'center'; g.font = '42px Georgia, serif';
   }
-  if (asking) { g.fillStyle = '#4b1a1a'; g.fillText(pages[leaf]?.title ?? '', CW / 2, 88); g.textAlign = 'left'; g.fillStyle = '#2a2118'; g.font = '26px Georgia, serif'; g.fillText(call ? 'Say one aloud, or point at it and pull the trigger.' : 'Press Talk with Sidney first, then ask away.', 50, CH - 40); }
+  if (asking) { g.fillStyle = '#4b1a1a'; g.fillText(!section ? 'Things to ask Sidney' : leaves() > 1 ? `${section.title}, ${leaf + 1} of ${leaves()}` : section.title, CW / 2, 88); g.textAlign = 'left'; g.fillStyle = '#2a2118'; g.font = '26px Georgia, serif'; g.fillText(!section ? 'Choose a subject.' : call ? 'Say one aloud, or point at it and pull the trigger.' : 'Press Talk with Sidney first, then ask away.', 50, CH - 40); }
   else {
   g.textAlign = 'left'; g.fillStyle = '#2a2118'; g.font = '36px Georgia, serif'; let y = 485;
   for (const line of call && note ? [...lines, note] : lines) { let row = ''; for (const word of line.split(' ')) { if (row && g.measureText(row + ' ' + word).width > CW - 100) { g.fillText(row, 50, y); y += 46; row = word; } else row = row ? row + ' ' + word : word; } g.fillText(row, 50, y); y += 56; } }
@@ -84,16 +87,16 @@ const press = {
   },
   gas() { gaslight.toggle(); drawCard(); },
   hide() { card.visible = false; },
-  ask() { asking = true; hover = null; drawCard(); }, back() { asking = false; hover = null; drawCard(); },
-  previous() { leaf = (leaf + pages.length - 1) % pages.length; drawCard(); }, next() { leaf = (leaf + 1) % pages.length; drawCard(); },
+  ask() { asking = true; drawCard(); }, back() { if (section) section = null; else asking = false; drawCard(); },
+  previous() { leaf = (leaf + leaves() - 1) % leaves(); drawCard(); }, next() { leaf = (leaf + 1) % leaves(); drawCard(); },
   leave() { call?.stop('left'); const session = renderer.xr.getSession(); if (session) session.end(); else outside(); }
 };
 function choose(id) {
-  if (!id) return; if (!id.startsWith('question')) return press[id]();
-  const text = pages[leaf].questions[Number(id.slice(8))]; if (!call || busy.talk) return;
+  if (!id) return; if (id.startsWith('section')) { section = sections[Number(id.slice(7))]; leaf = 0; return drawCard(); } if (!id.startsWith('question')) return press[id]();
+  const text = shown()[Number(id.slice(8))]; if (!call || busy.talk) return;
   try { call.ask(text); asked.add(text); } catch (e) { console.warn(e); } drawCard();
 }
-fetch('questions.json', { cache: 'no-cache' }).then(r => r.json()).then(list => { pages = pagesFrom(list); drawCard(); }).catch(e => console.warn('No questions', e));
+fetch('questions.json', { cache: 'no-cache' }).then(r => r.json()).then(list => { sections = list; drawCard(); }).catch(e => console.warn('No questions', e));
 setInterval(async () => {
   if (!call || busy.talk) return; const v = call.video, s = await call.stats().catch(() => null); if (!call) return;
   note = `Video ${v.videoWidth} × ${v.videoHeight}` + (s ? `, ${s.fps} a second, ${s.lost} lost.` : '.') + ` Room ${Math.round(speed)} a second. ${placed}.`; drawCard();
