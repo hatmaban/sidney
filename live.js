@@ -7,7 +7,7 @@ export async function openMic(context) {
   sound = context; meter = sound.createAnalyser(); meter.fftSize = 1024; sound.createMediaStreamSource(mic).connect(meter);
 }
 const wave = new Float32Array(1024);
-export function loudness() { if (!meter) return 0; meter.getFloatTimeDomainData(wave); let s = 0; for (const v of wave) s += v * v; return Math.sqrt(s / wave.length); }
+export function loudness(from = meter) { if (!from) return 0; from.getFloatTimeDomainData(wave); let s = 0; for (const v of wave) s += v * v; return Math.sqrt(s / wave.length); }
 
 // Records for a few seconds, then plays it back. Returns how loud the loudest moment was.
 export async function recordAndPlay(seconds, onPlay = () => {}) {
@@ -40,7 +40,10 @@ export async function talk(onEnd) {
     await within(new Promise(done => { const look = () => over || video.videoWidth ? done() : setTimeout(look, 50); look(); }), 15, 'No picture arrived.');
     if (over) throw new Error('The call ended before it began.');
   } catch (e) { stop('failed'); throw e; }
+  // Whether anybody is talking: his voice or the visitor's, now or in the last moment
+  const voice = sound.createAnalyser(); voice.fftSize = 1024; let spoke = 0; const hears = video.srcObject.getAudioTracks(); if (hears.length) sound.createMediaStreamSource(new MediaStream(hears)).connect(voice);
+  const speaking = () => { const t = performance.now(); if (loudness(voice) > .008 || loudness() > .02) spoke = t; return t - spoke < 700; };
   // How the video is really arriving, from the connection itself
   const stats = async () => { let out = null; (await client.streamingClient?.peerConnection?.getStats?.())?.forEach(s => { if (s.type === 'inbound-rtp' && s.kind === 'video') out = { fps: Math.round(s.framesPerSecond ?? 0), lost: s.framesDropped ?? 0 }; }); return out; };
-  return { video, stop, stats, ask: text => client.sendUserMessage(text) };
+  return { video, stop, stats, speaking, ask: text => client.sendUserMessage(text) };
 }

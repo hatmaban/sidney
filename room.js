@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
+import { poise, SETTLE } from './poise.js?v=14';
 export const room = new THREE.Group();
 export const glow = { gas: { value: new THREE.Color() }, fire: { value: new THREE.Color() }, dusk: { value: new THREE.Color() } };
 const time = { value: 0 }, lightMap = { value: null }, low = { value: 0 };
@@ -63,7 +64,19 @@ const lamps = [];                                        // everything that dims
 const FIRE = new THREE.Vector3(-.45, .28, -2.2);
 export const firePlace = FIRE;
 
-export async function build(renderer, scene, tick = () => {}) {
+// Sidney's coat and the back of his head move with him. chair is the frame that poise.js measures from.
+function alive(mesh, chair) {
+  const m = mesh.material = mesh.material.clone(); litByRoom(m, false); const lit = m.onBeforeCompile;
+  chair.updateMatrixWorld(true); const into = { value: chair.matrixWorld.clone().invert().multiply(mesh.matrixWorld) }, back = { value: into.value.clone().invert() };
+  m.onBeforeCompile = s => {
+    lit(s); Object.assign(s.uniforms, poise, { into, back });
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nuniform mat4 into, back; ${SETTLE}`)
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed = (back * vec4(settle((into * vec4(position, 1.)).xyz), 1.)).xyz;');
+  };
+  m.customProgramCacheKey = () => 'alive'; mesh.frustumCulled = false;
+}
+
+export async function build(renderer, scene, chair, tick = () => {}) {
   const load = new THREE.TextureLoader();
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const [gltf, light, scale] = await Promise.all([
@@ -93,6 +106,7 @@ export async function build(renderer, scene, tick = () => {}) {
     }
     o.material = seen.get(key); if (name === 'lace') o.renderOrder = 1;
   });
+  gltf.scene.traverse(o => { if (o.isMesh && /^(suit|hair)$/.test(o.material.name)) alive(o, chair); });
   room.add(gltf.scene);
 
   for (const [x, z, w, k] of [[0, .03, .5, 0], [-.05, -.03, .42, 3.7], [.06, -.08, .4, 8.1]]) {   // three sheets of flame

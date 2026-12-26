@@ -1,9 +1,10 @@
 // The visit: you sit across from Sidney. This file handles entering, looking, the card and the conversation.
 // The ?v= numbers make browsers fetch every changed file together. Raise them all when any script changes.
 import * as THREE from 'three';
-import { build, update as roomUpdate, flicker, gaslight, firePlace } from './room.js?v=13';
-import { sidney, seat, showVideo, showStill, update as sidneyUpdate } from './sidney.js?v=13';
-import { openMic, hasMic, loudness, recordAndPlay, talk } from './live.js?v=13';
+import { build, update as roomUpdate, flicker, gaslight, firePlace } from './room.js?v=14';
+import { sidney, seat, showVideo, showStill, update as sidneyUpdate } from './sidney.js?v=14';
+import { update as poiseUpdate, gesture } from './poise.js?v=14';
+import { openMic, hasMic, loudness, recordAndPlay, talk } from './live.js?v=14';
 const $ = id => document.getElementById(id), say = t => { $('state').textContent = t; };
 
 // Which parlor this is, and a check for a newer one. Headset browsers hold on to old pages, so ask the site directly.
@@ -165,15 +166,15 @@ $('vr').onclick = async () => {
 const clockwork = new THREE.Clock();
 function frame() {
   const dt = Math.min(clockwork.getDelta(), .1); if (dt) speed += (1 / dt - speed) * .03;
-  look(); roomUpdate(dt); sidneyUpdate(dt, gaslight.bright ? 1 : .22, flicker);
+  look(); roomUpdate(dt); poiseUpdate(dt, !!call?.speaking()); sidneyUpdate(dt, gaslight.bright ? 1 : .22, flicker);
   if (renderer.xr.isPresenting) { let h = null; for (const p of pointers) { p.beam.visible = !!p.c.userData.source && card.visible; const hit = p.from(); p.beam.scale.z = hit ? hit.far : 1.2; h = hit?.id ?? h; } if (h !== hover) { hover = h; drawCard(); } }
   renderer.render(scene, camera);
 }
 try {
   if (await newest()) await new Promise(() => {});          // the newer page is on its way
-  await seat(); card.visible = false; await build(renderer, scene, p => say(`Lighting the lamps… ${Math.round(p * 100)}%`)); card.visible = true;
+  await seat(); card.visible = false; await build(renderer, scene, sidney, p => say(`Lighting the lamps… ${Math.round(p * 100)}%`)); card.visible = true;
   renderer.setAnimationLoop(frame);
   const vr = await navigator.xr?.isSessionSupported('immersive-vr').catch(() => false);
   $('vr').disabled = !vr; say(vr ? 'Allow the microphone first, so Sidney can hear you.' : 'Open this page in the browser on your Quest to step inside.');
 } catch (e) { console.error(e); say('The room did not load: ' + e.message); }
-globalThis.parlor = { renderer, scene, camera, visitor, card, frame, press, get lines() { return lines; }, look: (y, p) => { yaw = y; pitch = p; } };
+globalThis.parlor = { gesture, renderer, scene, camera, visitor, card, frame, press, get lines() { return lines; }, look: (y, p) => { yaw = y; pitch = p; } };

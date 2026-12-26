@@ -1,17 +1,18 @@
 // Sidney's head and shirt front: his picture laid over a sculpted relief, so his nose, beard and collar have real
 // depth. The picture is his portrait or a live video of him, which is lined up with the portrait first. His body, hands and chair are part of the room model.
 import * as THREE from 'three';
-import { fit } from './fit.js?v=13';
+import { fit } from './fit.js?v=14';
+import { poise, SETTLE } from './poise.js?v=14';
 export const sidney = new THREE.Group();
 const CHAIR = [.62, .012, -1.0], TURN = -Math.atan2(.62, 1.55), NX = 108, NY = 144;      // same numbers as build/room.py and build/figure.py
 sidney.position.set(...CHAIR); sidney.rotation.y = TURN;
 
 const GREEN = .66;                                     // how strongly green the portrait's own background is
-const material = new THREE.ShaderMaterial({ transparent: true, uniforms: { map: { value: null }, still: { value: null }, place: { value: new THREE.Vector4(0, 0, 1, 1) }, keyed: { value: GREEN }, gas: { value: 1 }, fire: { value: 1 }, time: { value: 0 }, sway: { value: 1 } },
-  vertexShader: `uniform float time, sway; varying vec2 vUv; varying vec3 vN, vW;
+const material = new THREE.ShaderMaterial({ transparent: true, uniforms: { map: { value: null }, still: { value: null }, place: { value: new THREE.Vector4(0, 0, 1, 1) }, keyed: { value: GREEN }, gas: { value: 1 }, fire: { value: 1 }, time: { value: 0 }, sway: { value: 1 }, ...poise },
+  vertexShader: `uniform float time, sway; varying vec2 vUv; varying vec3 vN, vW; ${SETTLE}
     void main(){ vUv=uv; vec3 p=position, n=normal;                      // a living man is never quite still
       float w=smoothstep(.30,.58,uv.y)*sway, a=(sin(time*.61)+.6*sin(time*1.07+1.))*.009*w, b=(sin(time*.43+2.)+.5*sin(time*.9))*.007*w; vec3 neck=vec3(0.,1.12,.02); p-=neck;
-      p=vec3(p.x*cos(a)+p.z*sin(a),p.y,-p.x*sin(a)+p.z*cos(a)); p=vec3(p.x,p.y*cos(b)-p.z*sin(b),p.y*sin(b)+p.z*cos(b)); p+=neck; p.z+=.0012*sin(time*1.5)*(1.-w);
+      p=vec3(p.x*cos(a)+p.z*sin(a),p.y,-p.x*sin(a)+p.z*cos(a)); p=vec3(p.x,p.y*cos(b)-p.z*sin(b),p.y*sin(b)+p.z*cos(b)); p+=neck; p+=settle(position)-position;
       vec4 q=modelMatrix*vec4(p,1.); vW=q.xyz; vN=normalize(mat3(modelMatrix)*n); gl_Position=projectionMatrix*viewMatrix*q; }`,
   fragmentShader: `uniform sampler2D map, still; uniform vec4 place; uniform float keyed, gas, fire; varying vec2 vUv; varying vec3 vN, vW;
     vec3 linear(vec3 c){return mix(c/12.92,pow((c+.055)/1.055,vec3(2.4)),step(.04045,c));}
