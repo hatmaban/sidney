@@ -1,8 +1,8 @@
 // Sidney's head and shirt front: his picture laid over a sculpted relief, so his nose, beard and collar have real
 // depth. The picture is his portrait or a live video of him, which is lined up with the portrait first. His body, hands and chair are part of the room model.
 import * as THREE from 'three';
-import { fit } from './fit.js?v=15';
-import { poise, SETTLE } from './poise.js?v=15';
+import { fit } from './fit.js?v=16';
+import { poise, SETTLE } from './poise.js?v=16';
 export const sidney = new THREE.Group();
 const CHAIR = [.62, .012, -1.0], TURN = -Math.atan2(.62, 1.55), NX = 108, NY = 144;      // same numbers as build/room.py and build/figure.py
 sidney.position.set(...CHAIR); sidney.rotation.y = TURN;

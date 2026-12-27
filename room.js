@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
-import { poise, SETTLE } from './poise.js?v=15';
+import { poise, SETTLE } from './poise.js?v=16';
 export const room = new THREE.Group();
 export const glow = { gas: { value: new THREE.Color() }, fire: { value: new THREE.Color() }, dusk: { value: new THREE.Color() } };
 const time = { value: 0 }, lightMap = { value: null }, low = { value: 0 };
@@ -84,6 +84,38 @@ async function dress(chair) {
   const body = new THREE.Mesh(form, new THREE.MeshLambertMaterial({ map, color: new THREE.Color().setScalar(1.7), side: THREE.DoubleSide, alphaTest: .5, alphaToCoverage: true })); body.name = 'body'; chair.add(body); alive(body, chair);
 }
 
+// Two family pictures, aged by build/weather.py: his father John with his horn, in a small frame on the table, and
+// Sidney on horseback beside Charlton on the donkey, on the wall. Sizes are in metres; glow is the baked light there.
+const GILT = 0x9c7436, MAT = 0xcdbf9f;
+async function picture(file, w, h, { glow, margin = 0, rail = .02, deep = .016, wood }) {
+  const map = await new THREE.TextureLoader().loadAsync(`assets/${file}?v=16`), it = new THREE.Group(); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
+  const add = (form, look, x, y, z, shade = 1) => {
+    const n = form.attributes.position.count, l = new Float32Array(n * 3), up = form.attributes.normal; for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) l[i * 3 + k] = Math.sqrt(glow[k] * shade * (.62 + .38 * up.getY(i) + .12 * Math.max(0, up.getZ(i))));
+    form.setAttribute('_light', new THREE.BufferAttribute(l, 3)); const m = new THREE.MeshLambertMaterial(look); litByRoom(m, false); const part = new THREE.Mesh(form, m); part.position.set(x, y, z); it.add(part); return part;
+  };
+  add(new THREE.PlaneGeometry(w, h), { map }, 0, 0, .003, 1.5); const W = w + margin * 2, H = h + margin * 2;
+  if (margin) add(new THREE.PlaneGeometry(W, H), { color: MAT }, 0, 0, .001, 1.1);
+  const grain = (form, w, h) => { const u = form.attributes.uv, long = Math.max(w, h); for (let i = 0; i < u.count; i++) { const a = u.getX(i), b = u.getY(i); u.setXY(i, .31 + (w > h ? b : a) * .06, (w > h ? a : b) * long * 1.4); } return form; };
+  const edges = (t, d, look, W, H) => { for (const s of [-1, 1]) { add(grain(new THREE.BoxGeometry(W + t * 2, t, d), W, t), look, 0, s * (H + t) / 2, d / 2 - .002); add(grain(new THREE.BoxGeometry(t, H, d), t, H), look, s * (W + t) / 2, 0, d / 2 - .002); } };
+  edges(rail, deep, { map: wood }, W, H); edges(rail * .22, deep * .7, { color: GILT }, W - rail * .44, H - rail * .44); add(new THREE.PlaneGeometry(W + rail, H + rail).rotateY(Math.PI), { color: 0x1c100a }, 0, 0, -.002);
+  it.size = [W + rail * 2, H + rail * 2]; return it;
+}
+function shadow(w, h, dark) {                            // a soft shadow where a picture meets the wall or table
+  return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, vertexShader: 'varying vec2 at; void main(){ at=uv*2.-1.; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+    fragmentShader: `varying vec2 at; void main(){ vec2 e=smoothstep(1.,.62,abs(at)); gl_FragColor=vec4(0.,0.,0.,e.x*e.y*${dark}); }` }));
+}
+async function pictures(wood) {
+  const [john, camp] = await Promise.all([picture('john.jpg', .12, .18, { glow: [.055, .012, .003], rail: .014, deep: .012, wood }), picture('horseback.jpg', .54, .36, { glow: [.036, .009, .005], margin: .045, rail: .034, deep: .026, wood })]);
+  camp.position.set(2.092, 1.55, -.72); camp.rotation.y = -Math.PI / 2; room.add(camp); const dim = shadow(camp.size[0] + .10, camp.size[1] + .12, .45); dim.position.set(0, -.022, -.004); camp.add(dim);
+  for (const s of [-1, 1]) {                             // hung from the rail like the others
+    const from = new THREE.Vector3(s * .2, camp.size[1] / 2, .006), to = new THREE.Vector3(s * .02, 2.435 - 1.55, .012), cord = new THREE.Mesh(new THREE.CylinderGeometry(.0022, .0022, from.distanceTo(to), 5), new THREE.MeshBasicMaterial({ color: 0x140c06 }));
+    cord.position.lerpVectors(from, to, .5); cord.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), to.sub(from).normalize()); camp.add(cord);
+  }
+  const TABLE = .628, stand = new THREE.Group(), lean = .16; stand.position.set(1.635, TABLE, -1.13); stand.rotation.y = Math.atan2(-1.67, 1.65); room.add(stand);      // turned toward the visitor
+  john.rotation.x = -lean; john.position.set(0, john.size[1] / 2 * Math.cos(lean) + .002, -john.size[1] / 2 * Math.sin(lean)); stand.add(john);
+  const under = shadow(.17, .085, .5); under.rotation.x = -Math.PI / 2; under.position.set(0, .0015, -.012); stand.add(under);
+}
+
 export async function build(renderer, scene, chair, tick = () => {}) {
   const load = new THREE.TextureLoader();
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
@@ -114,7 +146,7 @@ export async function build(renderer, scene, chair, tick = () => {}) {
     }
     o.material = seen.get(key); if (name === 'lace') o.renderOrder = 1;
   });
-  gltf.scene.traverse(o => { if (!o.isMesh) return; if (o.material.name === 'hair') alive(o, chair); if (o.material.name === 'suit') o.visible = false; }); await dress(chair);
+  gltf.scene.traverse(o => { if (!o.isMesh) return; if (o.material.name === 'hair') alive(o, chair); if (o.material.name === 'suit') o.visible = false; }); let wood = null; gltf.scene.traverse(o => { if (o.material?.name === 'walnut') wood = o.material.map; }); await Promise.all([dress(chair), pictures(wood)]);
   room.add(gltf.scene);
 
   for (const [x, z, w, k] of [[0, .03, .5, 0], [-.05, -.03, .42, 3.7], [.06, -.08, .4, 8.1]]) {   // three sheets of flame
