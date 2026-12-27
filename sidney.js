@@ -1,8 +1,8 @@
 // Sidney's head and shirt front: his picture laid over a sculpted relief, so his nose, beard and collar have real
 // depth. The picture is his portrait or a live video of him, which is lined up with the portrait first. His body, hands and chair are part of the room model.
 import * as THREE from 'three';
-import { fit } from './fit.js?v=14';
-import { poise, SETTLE } from './poise.js?v=14';
+import { fit } from './fit.js?v=15';
+import { poise, SETTLE } from './poise.js?v=15';
 export const sidney = new THREE.Group();
 const CHAIR = [.62, .012, -1.0], TURN = -Math.atan2(.62, 1.55), NX = 108, NY = 144;      // same numbers as build/room.py and build/figure.py
 sidney.position.set(...CHAIR); sidney.rotation.y = TURN;
@@ -19,12 +19,11 @@ const material = new THREE.ShaderMaterial({ transparent: true, uniforms: { map: 
     vec4 cut(vec3 c,float green){ float a=1.-smoothstep(.09,.64,(c.g-max(c.r,c.b))/green); return vec4(c.r,min(c.g,max(c.r,c.b)*1.02),c.b,a); }      // take away the green
     void main(){ float h=vUv.x, v=1.-vUv.y; vec2 at=place.xy+vec2(h,v)*place.zw;
       vec2 edge=smoothstep(0.,.04,at)*smoothstep(0.,.04,1.-at);
-      float beard=length(vec2((h-.452)/.215,(v-.585)/.128)), head=v<.585?1.:1.-smoothstep(1.03,1.15,beard);
-      float live=edge.x*edge.y*(1.-smoothstep(.96,1.12,beard)*smoothstep(.60,.66,v));     // his head is live; his tie and shirt stay as in the portrait, meeting under the beard
+      float beard=length(vec2((h-.452)/.215,(v-.585)/.128)), head=v<.585?1.:1.-smoothstep(.95,1.10,beard);      // below the beard his own photograph takes over
+      float live=edge.x*edge.y*(1.-smoothstep(.96,1.12,beard)*smoothstep(.60,.66,v));     // the edge of the beard stays still, where it meets his shirt
       vec4 p=cut(texture2D(still,vUv).rgb,.66), q=texture2D(map,vec2(at.x,1.-at.y)); q=keyed>0.?cut(q.rgb,keyed):vec4(q.rgb,p.a);   // without a green background, use the portrait's outline
       vec3 c=mix(p.rgb*p.a,q.rgb*q.a,live); float a=mix(p.a,q.a,live); c/=max(a,.001);
-      float half_=min(.20-.13*clamp((v-.70)/.28,0.,1.),.62*(.98-v)), chest=smoothstep(.70,.745,v)*(1.-smoothstep(half_,half_+mix(.07,.012,smoothstep(.84,.94,v)),abs(h-.425)))*step(v,.99);   // the shirt narrows to a point where the waistcoat closes
-      a*=max(head,chest)*smoothstep(0.,.02,h)*smoothstep(0.,.02,1.-h); if(a<.02) discard;
+      a*=head*smoothstep(0.,.02,h)*smoothstep(0.,.02,1.-h); if(a<.02) discard;
       vec3 n=normalize(vN);                                               // light him from the gasolier, the lamp and the fire
       float g=max(0.,dot(n,normalize(vec3(-.1,2.35,.0)-vW))), l=max(0.,dot(n,normalize(vec3(1.52,1.15,-1.52)-vW))), f=max(0.,dot(n,normalize(vec3(-.45,.45,-2.1)-vW)));
       vec3 light=vec3(1.,.71,.46)*gas*(.27+.70*g+.35*l)+vec3(1.,.42,.15)*fire*(.05+.7*f)+vec3(.10,.09,.09);

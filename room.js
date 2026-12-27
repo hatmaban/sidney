@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
-import { poise, SETTLE } from './poise.js?v=14';
+import { poise, SETTLE } from './poise.js?v=15';
 export const room = new THREE.Group();
 export const glow = { gas: { value: new THREE.Color() }, fire: { value: new THREE.Color() }, dusk: { value: new THREE.Color() } };
 const time = { value: 0 }, lightMap = { value: null }, low = { value: 0 };
@@ -64,16 +64,24 @@ const lamps = [];                                        // everything that dims
 const FIRE = new THREE.Vector3(-.45, .28, -2.2);
 export const firePlace = FIRE;
 
-// Sidney's coat and the back of his head move with him. chair is the frame that poise.js measures from.
+// What moves with Sidney. chair is the frame that poise.js measures from.
 function alive(mesh, chair) {
   const m = mesh.material = mesh.material.clone(); litByRoom(m, false); const lit = m.onBeforeCompile;
-  chair.updateMatrixWorld(true); const into = { value: chair.matrixWorld.clone().invert().multiply(mesh.matrixWorld) }, back = { value: into.value.clone().invert() };
+  chair.updateMatrixWorld(true); mesh.updateMatrixWorld(true); const into = { value: chair.matrixWorld.clone().invert().multiply(mesh.matrixWorld) }, back = { value: into.value.clone().invert() };
   m.onBeforeCompile = s => {
     lit(s); Object.assign(s.uniforms, poise, { into, back });
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nuniform mat4 into, back; ${SETTLE}`)
       .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed = (back * vec4(settle((into * vec4(position, 1.)).xyz), 1.)).xyz;');
   };
   m.customProgramCacheKey = () => 'alive'; mesh.frustumCulled = false;
+}
+// His body: a photograph laid over the shape of the modelled one, made by build/photo.py
+async function dress(chair) {
+  const [data, map] = await Promise.all([fetch('assets/body.bin?v=15').then(r => r.arrayBuffer()), new THREE.TextureLoader().loadAsync('assets/body.webp?v=15')]);
+  const [n, corners] = new Uint32Array(data, 0, 2), form = new THREE.BufferGeometry(), part = (from, size) => new THREE.BufferAttribute(new Float32Array(data, 8 + from * n * 4, n * size), size);
+  form.setAttribute('position', part(0, 3)); form.setAttribute('uv', part(3, 2)); form.setAttribute('_light', part(5, 3)); form.setIndex(new THREE.BufferAttribute(new Uint32Array(data, 8 + n * 32, corners), 1)); form.computeVertexNormals();
+  map.colorSpace = THREE.SRGBColorSpace; map.flipY = false; map.anisotropy = 8;
+  const body = new THREE.Mesh(form, new THREE.MeshLambertMaterial({ map, color: new THREE.Color().setScalar(1.7), side: THREE.DoubleSide, alphaTest: .5, alphaToCoverage: true })); body.name = 'body'; chair.add(body); alive(body, chair);
 }
 
 export async function build(renderer, scene, chair, tick = () => {}) {
@@ -106,7 +114,7 @@ export async function build(renderer, scene, chair, tick = () => {}) {
     }
     o.material = seen.get(key); if (name === 'lace') o.renderOrder = 1;
   });
-  gltf.scene.traverse(o => { if (o.isMesh && /^(suit|hair)$/.test(o.material.name)) alive(o, chair); });
+  gltf.scene.traverse(o => { if (!o.isMesh) return; if (o.material.name === 'hair') alive(o, chair); if (o.material.name === 'suit') o.visible = false; }); await dress(chair);
   room.add(gltf.scene);
 
   for (const [x, z, w, k] of [[0, .03, .5, 0], [-.05, -.03, .42, 3.7], [.06, -.08, .4, 8.1]]) {   // three sheets of flame

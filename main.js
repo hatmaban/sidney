@@ -1,10 +1,10 @@
 // The visit: you sit across from Sidney. This file handles entering, looking, the card and the conversation.
 // The ?v= numbers make browsers fetch every changed file together. Raise them all when any script changes.
 import * as THREE from 'three';
-import { build, update as roomUpdate, flicker, gaslight, firePlace } from './room.js?v=14';
-import { sidney, seat, showVideo, showStill, update as sidneyUpdate } from './sidney.js?v=14';
-import { update as poiseUpdate, gesture } from './poise.js?v=14';
-import { openMic, hasMic, loudness, recordAndPlay, talk } from './live.js?v=14';
+import { build, update as roomUpdate, flicker, gaslight, firePlace } from './room.js?v=15';
+import { sidney, seat, showVideo, showStill, update as sidneyUpdate } from './sidney.js?v=15';
+import { update as poiseUpdate, gesture } from './poise.js?v=15';
+import { openMic, hasMic, loudness, recordAndPlay, talk } from './live.js?v=15';
 const $ = id => document.getElementById(id), say = t => { $('state').textContent = t; };
 
 // Which parlor this is, and a check for a newer one. Headset browsers hold on to old pages, so ask the site directly.

@@ -22,7 +22,7 @@ To try it on a computer, run `python3 -m http.server` here and open `http://loca
 
 ## Rebuilding the room
 
-Needs Python 3.13 with `bpy`, `numpy`, `scipy`, `pillow` and `onnxruntime`, Node with `@gltf-transform/core`, `@gltf-transform/extensions`, `@gltf-transform/functions`, `meshoptimizer` and `sharp`, 1k downloads of the Poly Haven models and textures named in the scripts, the `Business_Male_01` avatar from Microsoft Rocketbox, and the Depth Anything V2 Small and IS-Net models in ONNX form. Each script lists its arguments at the top. Run them in this order: `cutout.py`, `depth.py`, `textures.py`, `room.py`, `bake.py`, `pack.mjs`.
+Needs Python 3.13 with `bpy`, `numpy`, `scipy`, `pillow` and `onnxruntime`, Node with `@gltf-transform/core`, `@gltf-transform/extensions`, `@gltf-transform/functions`, `meshoptimizer` and `sharp`, 1k downloads of the Poly Haven models and textures named in the scripts, the `Business_Male_01` avatar from Microsoft Rocketbox, and the Depth Anything V2 Small and IS-Net models in ONNX form. Each script lists its arguments at the top. Run them in this order: `cutout.py`, `depth.py`, `textures.py`, `room.py`, `bake.py`, `pack.mjs`, `photo.py`.
 
 ## What is period and what is invented
 
@@ -30,4 +30,4 @@ The room is a typical middle-class parlor, not a record of Sidney's own home, wh
 
 ## Sources
 
-Furniture, ornaments, paintings, floor, wood, brick and damask textures: [Poly Haven](https://polyhaven.com) (CC0), some recolored. Wallpaper colors, frieze, rug, lace, tiles, sketch and the room itself were made for this project. Sidney's body and hands: [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) (MIT, see `LICENSE-rocketbox.md`), changed. The relief of his face was estimated from the portrait with Depth Anything V2 Small (Apache 2.0). The portrait was supplied by Rick. 3D by [Three.js](https://threejs.org) (MIT).
+Furniture, ornaments, paintings, floor, wood, brick and damask textures: [Poly Haven](https://polyhaven.com) (CC0), some recolored. Wallpaper colors, frieze, rug, lace, tiles, sketch and the room itself were made for this project. Sidney's body and hands: [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) (MIT, see `LICENSE-rocketbox.md`), changed. Over that shape lies a picture of his body made by Rick with Google Gemini from a render of the model. The relief of his face was estimated from the portrait with Depth Anything V2 Small (Apache 2.0). The portrait was supplied by Rick. 3D by [Three.js](https://threejs.org) (MIT).
